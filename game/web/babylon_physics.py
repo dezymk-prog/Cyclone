@@ -2,6 +2,7 @@ from browser import window
 from ..logic.physics_intent import PhysicsIntent
 from ..logic.physics_report import PhysicsReport, ContactInfo, HelicopterWorldContact
 from ..logic.action_frame import VerticalIntent
+import math
 
 
 BABYLON = window.BABYLON
@@ -10,7 +11,11 @@ BABYLON = window.BABYLON
 class BabylonPhysics:
     """Простейшая физика вертолёта. Позиция в 3D: x, y — плоскость, z — высота."""
 
-    def __init__(self, start_pos=(0.0, 0.0, 6.0)) -> None:
+    def __init__(self,  world_map, landing_gear, start_pos=(0.0, 0.0, 6.0)) -> None:
+        self.map = world_map
+        self.gear = landing_gear
+        self.is_touching_ground = False
+
         self.position = list(start_pos)   # x, y, z
         self.velocity = [0.0, 0.0, 0.0]   # vx, vy, vz
         self.yaw = 0.0
@@ -44,6 +49,21 @@ class BabylonPhysics:
         # Гравитация всегда
         az += self.gravity
 
+        if intent.target_vertical_speed is not None:
+            # Автопилот посадки: подводим vz к целевой, не давая уйти ниже
+            target = intent.target_vertical_speed
+            tol = 0.0  # можно взять из конфига, но физика не знает GameConfig — передайте в конструктор
+            if self.velocity[2] > target + tol:
+                # снижаемся быстрее цели — тормозим
+                self.velocity[2] = max(target, self.velocity[2] - self.accel_vertical * dt)
+            elif self.velocity[2] < target - tol:
+                # снижаемся медленнее цели (или набираем) — подводим к цели
+                self.velocity[2] = min(target, self.velocity[2] + self.accel_vertical * dt)
+            # иначе — в пределах допуска, не трогаем
+        else:
+            # обычная интеграция (ASCEND, DESCEND, HOLD)
+            self.velocity[2] += az * dt
+
         # Интеграция
         self.velocity[0] += ax * dt
         self.velocity[1] += ay * dt
@@ -60,23 +80,40 @@ class BabylonPhysics:
         # Yaw
         self.yaw += intent.yaw * self.yaw_speed * dt
 
-        # Заглушка: столкновение с «препятствием» — куб в точке (30, 30), радиус 5
         events = []
-        dx = self.position[0] - 30.0
-        dy = self.position[1] - 30.0
-        if (dx * dx + dy * dy) < 25.0 and self.position[2] < 5.0:
-            events.append(HelicopterWorldContact(
-                contact=ContactInfo(
-                    obstacle_type="structure",
-                    impact_point=tuple(self.position),
-                    relative_speed=abs(self.velocity[0]) + abs(self.velocity[1]),
-                )
-            ))
+        # Коллизия с землёй: проверяем точки опор
+        self.is_touching_ground = False
+        ground_z = self._ground_z_under_helicopter()
+
+        if self.position[2] <= ground_z:
+            # Вертолёт коснулся земли (или ниже)
+            self.position[2] = ground_z
+            if self.velocity[2] < 0.0:
+                self.velocity[2] = 0.0
+            self.is_touching_ground = True
 
         return PhysicsReport(
             position_3d=tuple(self.position),
             velocity_3d=tuple(self.velocity),
             rotation_3d=(self.yaw, 0.0, 0.0),
+            is_touching_ground=self.is_touching_ground,
             events=events,
         )
 
+    def _ground_z_under_helicopter(self) -> float:
+        x, y, z = self.position
+        # Если над площадкой — высота площадки
+        pad = self.map.landing_pad_at(x, y)
+        if pad is not None:
+            return pad.height
+        # Иначе — максимальная высота земли под точками опор
+        # (чтобы вертолёт не провалился ни одной опорой)
+        max_ground = 0.0
+        cy = math.cos(self.yaw)
+        sy = math.sin(self.yaw)
+        for lx, ly in self.gear.contact_points:
+            wx = x + lx * cy - ly * sy
+            wy = y + lx * sy + ly * cy
+            h = self.map.height_at(wx, wy)
+            max_ground = max(max_ground, h)
+        return max_ground

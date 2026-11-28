@@ -24,7 +24,7 @@ class GameLogic:
             return PhysicsIntent()  # ввод игнорируется
 
         # 1. Обработать факты прошлого кадра
-        self._apply_report(report, dt)
+        self._apply_report(report, dt, is_landing_mode=(frame.vertical == VerticalIntent.LAND))
 
         # 2. Обновить таймер шторма
         self.state.storm_remaining = max(0.0, self.state.storm_remaining - dt)
@@ -42,7 +42,7 @@ class GameLogic:
         return self._make_intent(frame)
 
     # ---------- обработка отчёта физики ----------
-    def _apply_report(self, report: PhysicsReport, dt: float) -> None:
+    def _apply_report(self, report: PhysicsReport, dt: float, is_landing_mode: bool) -> None:
         heli = self.state.helicopter
         x, y, z = report.position_3d
         vx, vy, vz = report.velocity_3d
@@ -72,44 +72,41 @@ class GameLogic:
             return
 
         # Посадка / рельеф
-        self._check_landing(report)
+        self._check_landing(report, is_landing_mode)
 
-    def _check_landing(self, report: PhysicsReport) -> None:
+    def _check_landing(self, report, is_landing_mode):
         heli = self.state.helicopter
         x, y, z = report.position_3d
         _, _, vz = report.velocity_3d
         cfg = self.state.config
 
-        # Площадка (горизонтальная по определению)
+        if not report.is_touching_ground:
+            heli.is_landed = False
+            heli.ground_contact = None
+            return
+
+        # Касание есть — проверяем, куда и как
         pad = self.map.landing_pad_at(x, y)
         if pad is not None:
-            if abs(z - pad.height) < cfg.landing_gear.landing_epsilon:
-                if abs(vz) > cfg.hard_landing_vertical_speed:
-                    self._crash("hard_landing_on_pad")
-                else:
-                    heli.is_landed = True
-                    heli.ground_contact = pad.id
+            threshold = cfg.safe_landing_vertical_speed if is_landing_mode else cfg.hard_landing_vertical_speed
+            if abs(vz) > threshold:
+                self._crash("hard_landing_on_pad")
             else:
-                heli.is_landed = False
-                heli.ground_contact = None
+                heli.is_landed = True
+                heli.ground_contact = pad.id
             return
 
         # Рельеф: наклон по точкам опор
         slope, heights = self._compute_landing_slope(report)
-        min_h = min(heights)
-
-        if abs(z - min_h) < cfg.landing_gear.landing_epsilon:
-            if slope > cfg.landing_gear.max_landing_slope:
-                self._crash("landed_on_slope")
-                return
-            if abs(vz) > cfg.hard_landing_vertical_speed:
-                self._crash("hard_landing_on_terrain")
-                return
-            heli.is_landed = True
-            heli.ground_contact = "terrain"
-        else:
-            heli.is_landed = False
-            heli.ground_contact = None
+        if slope > cfg.landing_gear.max_landing_slope:
+            self._crash("landed_on_slope")
+            return
+        threshold = cfg.safe_landing_vertical_speed if is_landing_mode else cfg.hard_landing_vertical_speed
+        if abs(vz) > threshold:
+            self._crash("hard_landing_on_terrain")
+            return
+        heli.is_landed = True
+        heli.ground_contact = "terrain"
 
     def _compute_landing_slope(self, report: PhysicsReport) -> tuple[float, list[float]]:
         x, y, _ = report.position_3d
@@ -123,19 +120,35 @@ class GameLogic:
         return max(heights) - min(heights), heights
 
     # ---------- намерение ----------
+    # game/logic/game_logic.py
     def _make_intent(self, frame: ActionFrame) -> PhysicsIntent:
         heli = self.state.helicopter
+        cfg = self.state.config
+
+        if heli.is_landed:
+            return PhysicsIntent(
+                forward=0.0,
+                strafe=0.0,
+                yaw=0.0,
+                vertical=frame.vertical,
+                is_landing_mode=(frame.vertical == VerticalIntent.LAND),
+                target_vertical_speed=None,  # на земле цель не нужна
+                winch=frame.winch,
+            )
+
+        target_vz = None
+        if frame.vertical == VerticalIntent.LAND:
+            target_vz = -cfg.landing_speed  # например, -1.5
+
         return PhysicsIntent(
             forward=frame.forward,
             strafe=frame.strafe,
             yaw=frame.yaw,
             vertical=frame.vertical,
             is_landing_mode=(frame.vertical == VerticalIntent.LAND),
+            target_vertical_speed=target_vz,
             winch=frame.winch,
-            cargo_attach_request=None,
-            cargo_detach_request=False,
         )
-
     # ---------- крушение ----------
     def _crash(self, reason: str) -> None:
         if self.state.outcome == GameOutcome.IN_PROGRESS:

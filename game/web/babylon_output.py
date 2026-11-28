@@ -72,7 +72,7 @@ class BabylonOutput:
         yaw = report.rotation_3d[0]
         self.heli_mesh.rotation.y = yaw
 
-    def hud(self) -> dict:
+    def hud(self, report: PhysicsReport) -> dict:
         h = self.state.helicopter
         return {
             "hp": round(h.hp, 1),
@@ -81,5 +81,11 @@ class BabylonOutput:
             "storm": round(self.state.storm_remaining, 1),
             "outcome": self.state.outcome.name,
             "reason": self.state.crash_reason,
+            "pos_x": round(h.map_position[0], 1),
+            "pos_y": round(h.map_position[1], 1),
+            "yaw": round(h.rotation[0], 2),
+            "landed": h.is_landed,
+            "ground": h.ground_contact or "-",
+            "altitude": round(report.position_3d[2], 1),
+            "vz": round(report.velocity_3d[2], 2),
         }
-

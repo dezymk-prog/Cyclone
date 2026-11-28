@@ -20,9 +20,11 @@ class GameConfig:
     max_fuel: float = 100.0
     fuel_burn_per_second: float = 2.0
     hp_loss_in_wind_per_second: float = 5.0
-    hard_landing_vertical_speed: float = 4.0   # м/с, выше — крушение
     max_slots: int = 15
-
+    landing_speed: float = 1.5  # целевая скорость снижения при LAND, м/с
+    landing_speed_tolerance: float = 0.2  # допуск, чтобы не дёргать vz каждый кадр
+    safe_landing_vertical_speed: float = 2.5  # порог крушения при LAND
+    hard_landing_vertical_speed: float = 4.0  # порог крушения при обычном снижении
     # Шторм
     storm_duration: float = 300.0        # секунд до пика
 

@@ -51,7 +51,7 @@ def start() -> None:
 
     # Адаптеры
     input_source = WebInputSource(default_input_config())
-    physics = BabylonPhysics(start_pos=(0.0, 0.0, 6.0))
+    physics = BabylonPhysics(world_map, config.landing_gear, start_pos=(0.0, 0.0, 6.0))
     output = BabylonOutput(scene, state, world_map)
 
     # HUD
@@ -74,19 +74,20 @@ def start() -> None:
         dt = max(engine.getDeltaTime() / 1000.0, 1.0 / 120.0)
 
         frame = input_source.read_frame()
-        print("frame:", frame.forward, frame.strafe, frame.vertical)
+        # print("frame:", frame.forward, frame.strafe, frame.vertical)
         intent = logic.tick(frame, last_report, dt)
         last_report = physics.step(intent, dt)
         output.sync(last_report)
 
-        hud = output.hud()
+        hud = output.hud(last_report)
         hud_div.text = (
-            f"HP: {hud['hp']}  Fuel: {hud['fuel']}  "
-            f"Slots free: {hud['slots_free']}  "
-            f"Storm: {hud['storm']}s  Outcome: {hud['outcome']}"
-            + (f"  ({hud['reason']})" if hud['reason'] else "")
+                f"HP: {hud['hp']}  Fuel: {hud['fuel']}  Slots: {hud['slots_free']}  "
+                f"Storm: {hud['storm']}s  Outcome: {hud['outcome']}\n"
+                f"pos=({hud['pos_x']},{hud['pos_y']})  yaw={hud['yaw']}  "
+                f"alt={hud['altitude']}  vz={hud['vz']}  "
+                f"landed={hud['landed']}  ground={hud['ground']}"
+                + (f"\n({hud['reason']})" if hud['reason'] else "")
         )
-
         scene.render()
 
     engine.runRenderLoop(loop)

@@ -11,6 +11,7 @@ class PhysicsIntent:
     yaw: float = 0.0
     vertical: VerticalIntent = VerticalIntent.HOLD
     is_landing_mode: bool = False
+    target_vertical_speed: Optional[float] = None
     winch: WinchIntent = WinchIntent.NONE
     winch_target_length: Optional[float] = None
     cargo_attach_request: Optional[str] = None
