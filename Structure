@@ -1,0 +1,29 @@
+project/
+├── LICENSE.md
+├── README.md
+├── index.html                    # Babylon + Brython, canvas tabindex=0
+├── main_web.py                   # склейка: engine, scene, FreeCamera, GameLogic, адаптеры, HUD
+└── game/
+    ├── __init__.py
+    ├── logic/                    # чистый Python
+    │   ├── __init__.py
+    │   ├── action_frame.py       # ActionFrame, VerticalIntent, WinchIntent
+    │   ├── game_config.py        # GameConfig, LandingGearConfig
+    │   ├── game_logic.py         # GameLogic.tick, посадка, море, крушение, топливо, шторм
+    │   ├── game_state.py         # GameState, Helicopter, Scientist, Equipment, enum'ы
+    │   ├── input_config.py       # GameAction, Binding, InputConfig, default_input_config
+    │   ├── physics_intent.py     # PhysicsIntent
+    │   └── physics_report.py     # PhysicsReport, ContactInfo, события
+    ├── map/
+    │   ├── __init__.py
+    │   ├── test_map.py           # build_test_map: остров, площадка, склон, drop zone
+    │   └── world_map.py          # WorldMap, HeightCell, LandingPadData, DropZoneData
+    ├── panda/                    # заглушки
+    │   ├── __init__.py
+    │   ├── panda_input_source.py # структура ясна, код не рабочий
+    │   └── panda_main.py         # docstring + комментарии
+    └── web/                      # Brython + Babylon
+        ├── __init__.py
+        ├── babylon_output.py     # пирамида, море, остров, площадка, sync, hud
+        ├── babylon_physics.py    # гравитация, тяга, drag, yaw, «препятствие»-куб
+        └── web_input_source.py   # DOM → ActionFrame через InputConfig
