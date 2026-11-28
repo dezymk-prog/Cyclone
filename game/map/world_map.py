@@ -8,6 +8,7 @@ class HeightCell:
     y: int
     height: float
     is_water: bool
+    water_level: float = 0.0  # уровень воды, если is_water; иначе не используется
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,13 @@ class WorldMap:
         key = self._cell_key(x, y)
         cell = self.height_cells.get(key)
         return cell.is_water if cell else True
+
+    def water_level_at(self, x: float, y: float) -> Optional[float]:
+        key = self._cell_key(x, y)
+        cell = self.height_cells.get(key)
+        if cell is None or not cell.is_water:
+            return None
+        return cell.water_level
 
     def landing_pad_at(self, x: float, y: float) -> Optional[LandingPadData]:
         for pad in self.landing_pads.values():

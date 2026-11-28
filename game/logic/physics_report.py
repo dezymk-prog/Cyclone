@@ -47,6 +47,7 @@ class PhysicsReport:
     velocity_3d: tuple[float, float, float]
     rotation_3d: tuple[float, float, float]   # (yaw, pitch, roll) в радианах
     is_touching_ground: bool = False
+    impact_vertical_speed: float = 0.0
     cargo_position_3d: Optional[tuple[float, float, float]] = None
     cargo_attached: bool = False
     events: list[PhysicsEvent] = field(default_factory=list)

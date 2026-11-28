@@ -14,15 +14,10 @@ class BabylonOutput:
         self.state = state
         self.map = world_map
 
-        ## Вертолёт — простой куб
-        #self.heli_mesh = BABYLON.MeshBuilder.CreateBox(
-        #    "heli", {"width": 2.0, "height": 1.0, "depth": 3.0}, scene
-        #)
-        #mat = BABYLON.StandardMaterial.new("heliMat", scene)
-        #mat.diffuseColor = BABYLON.Color3.new(0.2, 0.6, 0.9)
-        #self.heli_mesh.material = mat
-        
-        # Вертолёт — пирамида (конус с diameterTop=0), нос смотрит вперёд
+        # --- Карта: куб на каждую клетку ---
+        self._build_map_meshes()
+
+        # --- Вертолёт: пирамида (конус с diameterTop=0), нос смотрит вперёд ---
         self.heli_mesh = BABYLON.MeshBuilder.CreateCylinder(
             "heli",
             {
@@ -41,29 +36,56 @@ class BabylonOutput:
         mat.diffuseColor = BABYLON.Color3.new(0.2, 0.6, 0.9)
         self.heli_mesh.material = mat
 
-        # Земля — плоскость на высоте 0 (море)
-        ground = BABYLON.MeshBuilder.CreateGround("sea", {"width": 400, "height": 400}, scene)
-        gmat = BABYLON.StandardMaterial.new("seaMat", scene)
-        gmat.diffuseColor = BABYLON.Color3.new(0.1, 0.2, 0.35)
-        ground.material = gmat
+    def _build_map_meshes(self) -> None:
+        for (cx, cy), cell in self.map.height_cells.items():
+            wx = (cx + 0.5) * self.map.cell_size
+            wy = (cy + 0.5) * self.map.cell_size
+            h = cell.water_level if cell.is_water else cell.height
+            h = max(h, 0.1)  # чтобы куб не был нулевой высоты
 
-        # Остров — куб, верх на высоте 2
-        island = BABYLON.MeshBuilder.CreateBox(
-            "island", {"width": 100, "height": 2, "depth": 100}, scene
-        )
-        island.position = BABYLON.Vector3.new(0, 1, 0)   # верх на z=2 (Babylon Y-up!)
-        imat = BABYLON.StandardMaterial.new("islandMat", scene)
-        imat.diffuseColor = BABYLON.Color3.new(0.2, 0.5, 0.25)
-        island.material = imat
+            box = BABYLON.MeshBuilder.CreateBox(
+                f"cell_{cx}_{cy}",
+                {
+                    "width": self.map.cell_size,
+                    "height": h,
+                    "depth": self.map.cell_size,
+                },
+                self.scene,
+            )
+            # Babylon: Y — вверх, Z — глубина. Логика: x, y — плоскость, z — высота.
+            # Верх куба на высоте h: центр на h/2.
+            box.position = BABYLON.Vector3.new(wx, h / 2.0, wy)
 
-        # Площадка — плоский диск
-        pad = BABYLON.MeshBuilder.CreateCylinder(
-            "pad", {"diameter": 40, "height": 0.1}, scene
+            mat = BABYLON.StandardMaterial.new(f"mat_{cx}_{cy}", self.scene)
+            mat.diffuseColor = self._color_for_cell(cell, cx, cy)
+            box.material = mat
+
+    def _color_for_cell(self, cell, cx: int, cy: int):
+        # Площадка?
+        pad = self.map.landing_pad_at(
+            (cx + 0.5) * self.map.cell_size,
+            (cy + 0.5) * self.map.cell_size,
         )
-        pad.position = BABYLON.Vector3.new(0, 2.05, 0)
-        pmat = BABYLON.StandardMaterial.new("padMat", scene)
-        pmat.diffuseColor = BABYLON.Color3.new(0.8, 0.8, 0.2)
-        pad.material = pmat
+        if pad is not None:
+            return BABYLON.Color3.new(0.8, 0.8, 0.2)   # жёлтый
+
+        if cell.is_water:
+            if cell.water_level > 0.0:
+                return BABYLON.Color3.new(0.3, 0.6, 0.9)   # озеро — голубой
+            return BABYLON.Color3.new(0.1, 0.2, 0.35)      # море — тёмно-синий
+
+        # Склон? Проверяем соседей по высоте
+        cs = self.map.cell_size
+        neighbors = [
+            self.map.height_at((cx + 1 + 0.5) * cs, (cy + 0.5) * cs),
+            self.map.height_at((cx - 1 + 0.5) * cs, (cy + 0.5) * cs),
+            self.map.height_at((cx + 0.5) * cs, (cy + 1 + 0.5) * cs),
+            self.map.height_at((cx + 0.5) * cs, (cy - 1 + 0.5) * cs),
+        ]
+        if any(abs(n - cell.height) > 0.1 for n in neighbors):
+            return BABYLON.Color3.new(0.5, 0.35, 0.2)   # склон — коричневый
+
+        return BABYLON.Color3.new(0.2, 0.5, 0.25)        # суша — зелёный
 
     def sync(self, report: PhysicsReport) -> None:
         # Babylon: Y — вверх, Z — глубина. Наша логика: Z — вверх.
@@ -74,9 +96,12 @@ class BabylonOutput:
 
     def hud(self, report: PhysicsReport) -> dict:
         h = self.state.helicopter
+        cfg = self.state.config
         return {
             "hp": round(h.hp, 1),
+            "hp_max": cfg.max_hp,
             "fuel": round(h.fuel, 1),
+            "fuel_max": cfg.max_fuel,
             "slots_free": self.state.slots_free(),
             "storm": round(self.state.storm_remaining, 1),
             "outcome": self.state.outcome.name,
@@ -88,4 +113,5 @@ class BabylonOutput:
             "ground": h.ground_contact or "-",
             "altitude": round(report.position_3d[2], 1),
             "vz": round(report.velocity_3d[2], 2),
+            "vz_max": 10.0,
         }

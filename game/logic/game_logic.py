@@ -66,18 +66,17 @@ class GameLogic:
                 heli.winch_state = WinchState.LOWERED
                 heli.cargo_attached_id = None
 
-        # Море
-        if z < 0.0:
-            self._crash("fell_into_sea")
-            return
-
+        # Озеро выше уровня моря
+        water_level = self.map.water_level_at(x, y)
+        if water_level is not None and z < water_level:
+            self._crash("fell_into_water")
+            return 
         # Посадка / рельеф
         self._check_landing(report, is_landing_mode)
 
     def _check_landing(self, report, is_landing_mode):
         heli = self.state.helicopter
         x, y, z = report.position_3d
-        _, _, vz = report.velocity_3d
         cfg = self.state.config
 
         if not report.is_touching_ground:
@@ -85,24 +84,25 @@ class GameLogic:
             heli.ground_contact = None
             return
 
-        # Касание есть — проверяем, куда и как
+        # Используем impact_vertical_speed, а не текущую vz (она уже 0)
+        vz_at_impact = report.impact_vertical_speed
+
         pad = self.map.landing_pad_at(x, y)
         if pad is not None:
             threshold = cfg.safe_landing_vertical_speed if is_landing_mode else cfg.hard_landing_vertical_speed
-            if abs(vz) > threshold:
+            if abs(vz_at_impact) > threshold:
                 self._crash("hard_landing_on_pad")
             else:
                 heli.is_landed = True
                 heli.ground_contact = pad.id
             return
 
-        # Рельеф: наклон по точкам опор
         slope, heights = self._compute_landing_slope(report)
         if slope > cfg.landing_gear.max_landing_slope:
             self._crash("landed_on_slope")
             return
         threshold = cfg.safe_landing_vertical_speed if is_landing_mode else cfg.hard_landing_vertical_speed
-        if abs(vz) > threshold:
+        if abs(vz_at_impact) > threshold:
             self._crash("hard_landing_on_terrain")
             return
         heli.is_landed = True
@@ -149,6 +149,7 @@ class GameLogic:
             target_vertical_speed=target_vz,
             winch=frame.winch,
         )
+
     # ---------- крушение ----------
     def _crash(self, reason: str) -> None:
         if self.state.outcome == GameOutcome.IN_PROGRESS:

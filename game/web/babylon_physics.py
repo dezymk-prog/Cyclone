@@ -26,10 +26,12 @@ class BabylonPhysics:
         self.gravity = -9.81
         self.drag = 0.6
         self.yaw_speed = 1.5
+        self.sink_speed = -1.0  # скорость погружения под водой, м/с
 
     def step(self, intent: PhysicsIntent, dt: float) -> PhysicsReport:
+        impact_vz = 0.0
+
         # Горизонтальное ускорение в мировых осях по yaw
-        import math
         cy = math.cos(self.yaw)
         sy = math.sin(self.yaw)
 
@@ -46,9 +48,6 @@ class BabylonPhysics:
         else:
             az = -self.gravity
 
-        # Гравитация всегда
-        az += self.gravity
-
         if intent.target_vertical_speed is not None:
             # Автопилот посадки: подводим vz к целевой, не давая уйти ниже
             target = intent.target_vertical_speed
@@ -59,15 +58,18 @@ class BabylonPhysics:
             elif self.velocity[2] < target - tol:
                 # снижаемся медленнее цели (или набираем) — подводим к цели
                 self.velocity[2] = min(target, self.velocity[2] + self.accel_vertical * dt)
+            # Внешние силы (ветер) — сюда, после автопилота
+            # self.velocity[2] += wind_force_z * dt
             # иначе — в пределах допуска, не трогаем
         else:
+            # Гравитация, при отключенном автопилоте
+            az += self.gravity
             # обычная интеграция (ASCEND, DESCEND, HOLD)
             self.velocity[2] += az * dt
 
         # Интеграция
         self.velocity[0] += ax * dt
         self.velocity[1] += ay * dt
-        self.velocity[2] += az * dt
 
         # Драг
         for i in range(3):
@@ -87,16 +89,22 @@ class BabylonPhysics:
 
         if self.position[2] <= ground_z:
             # Вертолёт коснулся земли (или ниже)
+            impact_vz = self.velocity[2]
             self.position[2] = ground_z
             if self.velocity[2] < 0.0:
                 self.velocity[2] = 0.0
             self.is_touching_ground = True
+
+        if self.map.is_water_at(self.position[0], self.position[1]) and self.position[2] < 0.0:
+            # Под водой: фиксируем скорость погружения, чтобы не разгонялся гравитацией
+            self.velocity[2] = self.sink_speed
 
         return PhysicsReport(
             position_3d=tuple(self.position),
             velocity_3d=tuple(self.velocity),
             rotation_3d=(self.yaw, 0.0, 0.0),
             is_touching_ground=self.is_touching_ground,
+            impact_vertical_speed=impact_vz,
             events=events,
         )
 
@@ -106,9 +114,12 @@ class BabylonPhysics:
         pad = self.map.landing_pad_at(x, y)
         if pad is not None:
             return pad.height
+        # Если над водой - -inf
+        if self.map.is_water_at(x, y):
+            return float("-inf")  # над водой земли нет
+        max_ground = float("-inf")
         # Иначе — максимальная высота земли под точками опор
         # (чтобы вертолёт не провалился ни одной опорой)
-        max_ground = 0.0
         cy = math.cos(self.yaw)
         sy = math.sin(self.yaw)
         for lx, ly in self.gear.contact_points:

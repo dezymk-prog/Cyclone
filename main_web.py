@@ -80,13 +80,21 @@ def start() -> None:
         output.sync(last_report)
 
         hud = output.hud(last_report)
+        # hud_div.text = (
+        #         f"HP: {hud['hp']}  Fuel: {hud['fuel']}  Slots: {hud['slots_free']}  "
+        #         f"Storm: {hud['storm']}s  Outcome: {hud['outcome']}\n"
+        #         f"pos=({hud['pos_x']},{hud['pos_y']})  yaw={hud['yaw']}  "
+        #         f"alt={hud['altitude']}  vz={hud['vz']}  "
+        #         f"landed={hud['landed']}  ground={hud['ground']}"
+        #         + (f"\n({hud['reason']})" if hud['reason'] else "")
+        # )
         hud_div.text = (
                 f"HP: {hud['hp']}  Fuel: {hud['fuel']}  Slots: {hud['slots_free']}  "
-                f"Storm: {hud['storm']}s  Outcome: {hud['outcome']}\n"
+                f"Storm: {hud['storm']}s  Outcome: {hud['outcome']} "
                 f"pos=({hud['pos_x']},{hud['pos_y']})  yaw={hud['yaw']}  "
                 f"alt={hud['altitude']}  vz={hud['vz']}  "
-                f"landed={hud['landed']}  ground={hud['ground']}"
-                + (f"\n({hud['reason']})" if hud['reason'] else "")
+                f"landed={hud['landed']}  ground={hud['ground']}  "
+                + (f"({hud['reason']})" if hud['reason'] else "NoReason")
         )
         scene.render()
 

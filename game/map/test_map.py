@@ -1,35 +1,94 @@
-from .world_map import WorldMap, HeightCell, LandingPadData
+from .world_map import WorldMap, HeightCell, LandingPadData, DropZoneData
+
+
+CELL_SIZE = 10.0
+
+
+def _fill_rect(m: WorldMap, x0: int, x1: int, y0: int, y1: int,
+               height: float, is_water: bool = False,
+               water_level: float = 0.0) -> None:
+    for cx in range(x0, x1 + 1):
+        for cy in range(y0, y1 + 1):
+            m.height_cells[(cx, cy)] = HeightCell(
+                cx, cy, height=height, is_water=is_water, water_level=water_level
+            )
+
+
+def _fill_water(m: WorldMap, x0: int, x1: int, y0: int, y1: int,
+                water_level: float = 0.0) -> None:
+    for cx in range(x0, x1 + 1):
+        for cy in range(y0, y1 + 1):
+            m.height_cells[(cx, cy)] = HeightCell(
+                cx, cy, height=water_level, is_water=True, water_level=water_level
+            )
 
 
 def build_test_map() -> WorldMap:
-    m = WorldMap(cell_size=10.0)
+    m = WorldMap(cell_size=CELL_SIZE)
 
-    # Остров: клетки x in [-5, 5], y in [-5, 5] — суша высотой 2
-    for cx in range(-5, 6):
-        for cy in range(-5, 6):
-            m.height_cells[(cx, cy)] = HeightCell(cx, cy, height=2.0, is_water=False)
+    # --- Материк ---
+    _fill_rect(m, -15, -5, -15, 15, height=2.0)
 
-    # Склон: клетки x in [6, 8], y in [-2, 2] — высота растёт 2..6
-    for i, cx in enumerate(range(6, 9)):
-        for cy in range(-2, 3):
+    # Озеро на материке (выше уровня моря)
+    _fill_water(m, -12, -10, 5, 7, water_level=2.5)
+
+    # Площадка на материке
+    pad_main_poly = (
+        (-14.0 * CELL_SIZE, -2.0 * CELL_SIZE),
+        (-6.0 * CELL_SIZE, -2.0 * CELL_SIZE),
+        (-6.0 * CELL_SIZE, 2.0 * CELL_SIZE),
+        (-14.0 * CELL_SIZE, 2.0 * CELL_SIZE),
+    )
+    m.landing_pads["pad_main"] = LandingPadData(
+        id="pad_main", polygon=pad_main_poly, height=2.0,
+        has_fuel=True, is_mainland=True,
+    )
+
+    # Зона выгрузки на материке
+    drop_main_poly = (
+        (-4.0 * CELL_SIZE, 8.0 * CELL_SIZE),
+        (0.0 * CELL_SIZE, 8.0 * CELL_SIZE),
+        (0.0 * CELL_SIZE, 12.0 * CELL_SIZE),
+        (-4.0 * CELL_SIZE, 12.0 * CELL_SIZE),
+    )
+    m.drop_zones["drop_main"] = DropZoneData(id="drop_main", polygon=drop_main_poly)
+
+    # --- Большой остров ---
+    _fill_rect(m, 5, 15, -10, 0, height=2.0)
+
+    # Склон на большом острове
+    for i, cx in enumerate(range(12, 16)):
+        for cy in range(0, 4):
             m.height_cells[(cx, cy)] = HeightCell(
                 cx, cy, height=2.0 + i * 2.0, is_water=False
             )
 
-    # Площадка на суше: квадрат 40x40 вокруг (0, 0), высота 2
-    pad_poly = ((-20.0, -20.0), (20.0, -20.0), (20.0, 20.0), (-20.0, 20.0))
-    m.landing_pads["pad_main"] = LandingPadData(
-        id="pad_main",
-        polygon=pad_poly,
-        height=2.0,
-        has_fuel=True,
-        is_mainland=True,
+    # Площадка на большом острове
+    pad_island_poly = (
+        (7.0 * CELL_SIZE, -8.0 * CELL_SIZE),
+        (13.0 * CELL_SIZE, -8.0 * CELL_SIZE),
+        (13.0 * CELL_SIZE, -2.0 * CELL_SIZE),
+        (7.0 * CELL_SIZE, -2.0 * CELL_SIZE),
+    )
+    m.landing_pads["pad_island"] = LandingPadData(
+        id="pad_island", polygon=pad_island_poly, height=2.0,
+        has_fuel=False, is_mainland=False,
     )
 
-    # Зона выгрузки рядом (для будущего)
-    drop_poly = ((30.0, 30.0), (60.0, 30.0), (60.0, 60.0), (30.0, 60.0))
-    from .world_map import DropZoneData
-    m.drop_zones["drop_main"] = DropZoneData(id="drop_main", polygon=drop_poly)
+    # --- Маленький остров 1 (с грузом) ---
+    _fill_rect(m, 5, 8, 8, 11, height=2.0)
+
+    # --- Маленький остров 2 (с грузом) ---
+    _fill_rect(m, -5, -3, 12, 14, height=2.0)
+
+    # --- Вода вокруг ---
+    # Заполняем всё, что не суша, водой
+    # (если клетка уже есть в height_cells — пропускаем)
+    for cx in range(-20, 21):
+        for cy in range(-20, 21):
+            if (cx, cy) not in m.height_cells:
+                m.height_cells[(cx, cy)] = HeightCell(
+                    cx, cy, height=0.0, is_water=True, water_level=0.0
+                )
 
     return m
-
