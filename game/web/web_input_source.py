@@ -1,21 +1,21 @@
-# game/web/web_input_source.py — веб-адаптер
+# game/web/web_input_source.py — веб-адаптер источника физических сигналов
 from browser import document
-from game.logic.action_frame import ActionFrame, VerticalIntent, WinchIntent
-from game.logic.input_config import InputConfig, GameAction, Binding
+from game.logic.i_input_source import IInputSource
 
 
 class WebInputSource:
-    def __init__(self, config: InputConfig) -> None:
-        self._config = config
+    """Собирает физические коды и оси из DOM. Не знает про Intent."""
+
+    def __init__(self) -> None:
         self._keys: set[str] = set()
-        # Обратное отображение: "keyw" → [FORWARD, ...]
-        self._key_to_actions: dict[str, list[GameAction]] = {}
-        for action, bindings in config.bindings.items():
-            for b in bindings:
-                if b.device == "key":
-                    self._key_to_actions.setdefault(b.code.lower(), []).append(action)
+        self._mouse_dx: float = 0.0
+        self._mouse_dy: float = 0.0
+        self._mouse_buttons: set[str] = set()
         document.bind("keydown", self._on_keydown)
         document.bind("keyup", self._on_keyup)
+        document.bind("mousemove", self._on_mousemove)
+        document.bind("mousedown", self._on_mousedown)
+        document.bind("mouseup", self._on_mouseup)
 
     def _on_keydown(self, ev) -> None:
         code = (getattr(ev, "code", "") or getattr(ev, "key", "")).lower()
@@ -25,41 +25,24 @@ class WebInputSource:
         code = (getattr(ev, "code", "") or getattr(ev, "key", "")).lower()
         self._keys.discard(code)
 
-    def _is_action_active(self, action: GameAction) -> bool:
-        for b in self._config.for_action(action):
-            if b.device == "key" and b.code.lower() in self._keys:
-                return True
-        return False
+    def _on_mousemove(self, ev) -> None:
+        self._mouse_dx += float(getattr(ev, "movementX", 0.0) or 0.0)
+        self._mouse_dy += float(getattr(ev, "movementY", 0.0) or 0.0)
 
-    def read_frame(self) -> ActionFrame:
-        forward = float(self._is_action_active(GameAction.FORWARD)) - float(self._is_action_active(GameAction.BACKWARD))
-        strafe = float(self._is_action_active(GameAction.STRAFE_RIGHT)) - float(self._is_action_active(GameAction.STRAFE_LEFT))
-        yaw = float(self._is_action_active(GameAction.YAW_RIGHT)) - float(self._is_action_active(GameAction.YAW_LEFT))
+    def _on_mousedown(self, ev) -> None:
+        self._mouse_buttons.add(f"button_{int(getattr(ev, 'button', 0))}")
 
-        if self._is_action_active(GameAction.ASCEND):
-            vertical = VerticalIntent.ASCEND
-        elif self._is_action_active(GameAction.DESCEND):
-            vertical = VerticalIntent.DESCEND
-        elif self._is_action_active(GameAction.LAND):
-            vertical = VerticalIntent.LAND
-        else:
-            vertical = VerticalIntent.HOLD
+    def _on_mouseup(self, ev) -> None:
+        self._mouse_buttons.discard(f"button_{int(getattr(ev, 'button', 0))}")
 
-        if self._is_action_active(GameAction.WINCH_LOWER):
-            winch = WinchIntent.LOWER
-        elif self._is_action_active(GameAction.WINCH_RAISE):
-            winch = WinchIntent.RAISE
-        else:
-            winch = WinchIntent.NONE
+    def get_active_codes(self) -> set[str]:
+        codes = set(self._keys)
+        codes |= self._mouse_buttons
+        return codes
 
-        return ActionFrame(
-            forward=forward,
-            strafe=strafe,
-            yaw=yaw,
-            vertical=vertical,
-            winch=winch,
-            interact=self._is_action_active(GameAction.INTERACT),
-            toggle_map=self._is_action_active(GameAction.TOGGLE_MAP),
-            look_around=self._is_action_active(GameAction.LOOK_AROUND),
-        )
-
+    def get_axis_values(self) -> dict[str, float]:
+        # Оси мыши: 'x' и 'y'. Сбрасываются после чтения.
+        axes = {"x": self._mouse_dx, "y": self._mouse_dy}
+        self._mouse_dx = 0.0
+        self._mouse_dy = 0.0
+        return axes
