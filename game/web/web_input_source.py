@@ -60,5 +60,6 @@ class WebInputSource:
             winch=winch,
             interact=self._is_action_active(GameAction.INTERACT),
             toggle_map=self._is_action_active(GameAction.TOGGLE_MAP),
+            look_around=self._is_action_active(GameAction.LOOK_AROUND),
         )
 

@@ -17,6 +17,7 @@ class GameAction(Enum):
     WINCH_RAISE = auto()
     INTERACT = auto()
     TOGGLE_MAP = auto()
+    LOOK_AROUND = auto()
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ def default_input_config() -> InputConfig:
     cfg.bind(GameAction.WINCH_RAISE, Binding("key", "KeyF"))
     cfg.bind(GameAction.INTERACT, Binding("key", "Enter"))
     cfg.bind(GameAction.TOGGLE_MAP, Binding("key", "KeyM"))
+    cfg.bind(GameAction.LOOK_AROUND, Binding("key", "KeyV"))
     # Пример для геймпада (на будущее):
     # cfg.bind(GameAction.ASCEND, Binding("gamepad_button", "button_0"))
     return cfg

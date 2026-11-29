@@ -24,3 +24,4 @@ class ActionFrame:
     winch: WinchIntent = WinchIntent.NONE
     interact: bool = False
     toggle_map: bool = False
+    look_around: bool = False

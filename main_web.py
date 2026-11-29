@@ -9,6 +9,7 @@ from game.web.babylon_physics import BabylonPhysics
 from game.web.babylon_output import BabylonOutput
 from game.logic.physics_report import PhysicsReport
 from game.logic.input_config import default_input_config
+from game.web.camera_controller import WebCameraController
 
 
 BABYLON = window.BABYLON
@@ -22,17 +23,12 @@ def start() -> None:
     scene = BABYLON.Scene.new(engine)
     scene.clearColor = BABYLON.Color4.new(0.08, 0.10, 0.14, 1.0)
 
-    # Камера сверху-сбоку
-    #camera = BABYLON.ArcRotateCamera.new(
-    #   "cam", -1.2, 1.1, 60.0,
-    #    BABYLON.Vector3.new(0, 2, 0), scene,
-    #)
-    #camera.attachControl(canvas, True)
-    camera = BABYLON.FreeCamera.new(
-        "cam", BABYLON.Vector3.new(0, 20, -40), scene
-    )
-    camera.setTarget(BABYLON.Vector3.new(0, 2, 0))
-    camera.attachControl(canvas, True)
+    # camera = BABYLON.FreeCamera.new(
+    #     "cam", BABYLON.Vector3.new(0, 20, -40), scene
+    # )
+    # camera.setTarget(BABYLON.Vector3.new(0, 2, 0))
+    # camera.attachControl(canvas, True)
+    camera_controller = WebCameraController(scene, canvas)
 
     light = BABYLON.HemisphericLight.new(
         "light", BABYLON.Vector3.new(0.5, 1, 0.2), scene
@@ -78,16 +74,9 @@ def start() -> None:
         intent = logic.tick(frame, last_report, dt)
         last_report = physics.step(intent, dt)
         output.sync(last_report)
+        camera_controller.update(last_report, frame.look_around)
 
         hud = output.hud(last_report)
-        # hud_div.text = (
-        #         f"HP: {hud['hp']}  Fuel: {hud['fuel']}  Slots: {hud['slots_free']}  "
-        #         f"Storm: {hud['storm']}s  Outcome: {hud['outcome']}\n"
-        #         f"pos=({hud['pos_x']},{hud['pos_y']})  yaw={hud['yaw']}  "
-        #         f"alt={hud['altitude']}  vz={hud['vz']}  "
-        #         f"landed={hud['landed']}  ground={hud['ground']}"
-        #         + (f"\n({hud['reason']})" if hud['reason'] else "")
-        # )
         hud_div.text = (
                 f"HP: {hud['hp']}  Fuel: {hud['fuel']}  Slots: {hud['slots_free']}  "
                 f"Storm: {hud['storm']}s  Outcome: {hud['outcome']} "
