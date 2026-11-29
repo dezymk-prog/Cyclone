@@ -95,9 +95,16 @@ class BabylonPhysics:
                 self.velocity[2] = 0.0
             self.is_touching_ground = True
 
-        if self.map.is_water_at(self.position[0], self.position[1]) and self.position[2] < 0.0:
-            # Под водой: фиксируем скорость погружения, чтобы не разгонялся гравитацией
+        # после интеграции position[2]:
+        px = self.position[0]
+        py = self.position[1]
+        water_level = self.map.water_level_at(px, py)
+        if water_level is not None and self.position[2] < water_level:
             self.velocity[2] = self.sink_speed
+            bottom = self.map.bottom_height_at(px, py)
+            if bottom is not None and self.position[2] < bottom:
+                self.position[2] = bottom
+                self.velocity[2] = 0.0
 
         return PhysicsReport(
             position_3d=tuple(self.position),

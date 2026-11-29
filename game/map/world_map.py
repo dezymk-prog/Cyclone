@@ -6,10 +6,10 @@ from typing import Optional
 class HeightCell:
     x: int
     y: int
-    height: float
+    height: float          # высота суши над уровнем моря; для воды не используется
     is_water: bool
-    water_level: float = 0.0  # уровень воды, если is_water; иначе не используется
-
+    water_level: float = 0.0    # уровень поверхности воды (для воды)
+    bottom_height: float = 0.0  # уровень дна (для воды); для суши не используется
 
 @dataclass(frozen=True)
 class LandingPadData:
@@ -37,9 +37,27 @@ class WorldMap:
         return (int(x // self.cell_size), int(y // self.cell_size))
 
     def height_at(self, x: float, y: float) -> float:
+        """Высота суши. Для воды возвращает 0.0 (не используется)."""
         key = self._cell_key(x, y)
         cell = self.height_cells.get(key)
-        return cell.height if cell else 0.0
+        if cell is None or cell.is_water:
+            return 0.0
+        return cell.height
+
+    def water_level_at(self, x: float, y: float) -> Optional[float]:
+        key = self._cell_key(x, y)
+        cell = self.height_cells.get(key)
+        if cell is None or not cell.is_water:
+            return None
+        return cell.water_level
+
+    def bottom_height_at(self, x: float, y: float) -> Optional[float]:
+        """Уровень дна. Для суши возвращает None."""
+        key = self._cell_key(x, y)
+        cell = self.height_cells.get(key)
+        if cell is None or not cell.is_water:
+            return None
+        return cell.bottom_height
 
     def is_water_at(self, x: float, y: float) -> bool:
         key = self._cell_key(x, y)

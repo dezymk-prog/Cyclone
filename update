@@ -1,2 +1,6 @@
+Connect:
+ssh -i ~/.ssh//gitrepo designvn@designvn.beget.tech
+
+Update:
 git --work-tree="/home/d/designvn/playgroundplace.ru/public_html/game_cyclone" --git-dir="/home/d/designvn/repos/test/GameCyclone.git" checkout -f "main"
 

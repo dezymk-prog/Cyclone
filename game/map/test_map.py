@@ -15,13 +15,13 @@ def _fill_rect(m: WorldMap, x0: int, x1: int, y0: int, y1: int,
 
 
 def _fill_water(m: WorldMap, x0: int, x1: int, y0: int, y1: int,
-                water_level: float = 0.0) -> None:
+                water_level: float = 0.0, bottom_height: float = -5.0) -> None:
     for cx in range(x0, x1 + 1):
         for cy in range(y0, y1 + 1):
             m.height_cells[(cx, cy)] = HeightCell(
-                cx, cy, height=water_level, is_water=True, water_level=water_level
+                cx, cy, height=0.0, is_water=True,
+                water_level=water_level, bottom_height=bottom_height
             )
-
 
 def build_test_map() -> WorldMap:
     m = WorldMap(cell_size=CELL_SIZE)
@@ -30,7 +30,7 @@ def build_test_map() -> WorldMap:
     _fill_rect(m, -15, -5, -15, 15, height=2.0)
 
     # Озеро на материке (выше уровня моря)
-    _fill_water(m, -12, -10, 5, 7, water_level=2.5)
+    _fill_water(m, -12, -10, 5, 7, water_level=2.5, bottom_height=2.0)
 
     # Площадка на материке
     pad_main_poly = (
@@ -88,7 +88,7 @@ def build_test_map() -> WorldMap:
         for cy in range(-20, 21):
             if (cx, cy) not in m.height_cells:
                 m.height_cells[(cx, cy)] = HeightCell(
-                    cx, cy, height=0.0, is_water=True, water_level=0.0
+                    cx, cy, height=0.0, is_water=True,
+                    water_level=0.0, bottom_height=-5.0
                 )
-
     return m
