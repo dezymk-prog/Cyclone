@@ -39,10 +39,6 @@ class MainMenuScene:
     def update(self, input_state, dt) -> str | None:
         just_pressed = self._just_pressed(input_state)
 
-        if just_pressed:
-            print("just_pressed:", [i.name for i in just_pressed], "pointer:", input_state.pointer_x,
-                  input_state.pointer_y)
-
         self._prev_input_state = input_state
 
         if Intent.MENU_UP in just_pressed:

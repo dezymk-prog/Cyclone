@@ -14,8 +14,6 @@ class WebInputSource:
         self._pointer_x: float = -1.0
         self._pointer_y: float = -1.0
 
-        canvas = document["renderCanvas"]
-
         document.bind("keydown", self._on_keydown)
         document.bind("keyup", self._on_keyup)
         document.bind("mousemove", self._on_mousemove)
@@ -47,7 +45,6 @@ class WebInputSource:
         btn = int(getattr(ev, "button", 0))
         code = f"mouse_button_{btn}"
         self._mouse_buttons.add(code)
-        print("mousedown:", code)
 
     def _on_mouseup(self, ev) -> None:
         btn = int(getattr(ev, "button", 0))
