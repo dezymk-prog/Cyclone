@@ -135,3 +135,9 @@ class BabylonPhysics:
             h = self.map.height_at(wx, wy)
             max_ground = max(max_ground, h)
         return max_ground
+
+    def reset(self, start_pos=(0.0, 0.0, 6.0)):
+        self.position = list(start_pos)
+        self.velocity = [0.0, 0.0, 0.0]
+        self.yaw = 0.0
+        self.is_touching_ground = False

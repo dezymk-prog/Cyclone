@@ -8,8 +8,13 @@ class GameplayInputMapper:
 
     @staticmethod
     def _axis_or_active(state: InputState, positive: Intent, negative: Intent) -> float:
-        pos = state.axis(positive) if positive in state.axes else float(state.is_active(positive))
-        neg = state.axis(negative) if negative in state.axes else float(state.is_active(negative))
+        pos = state.value(positive)
+        neg = state.value(negative)
+        # Если значение не задано (0.0) — используем active как 1.0/0.0
+        if pos == 0.0 and state.active(positive):
+            pos = 1.0
+        if neg == 0.0 and state.active(negative):
+            neg = 1.0
         return pos - neg
 
     def map(self, state: InputState) -> ActionFrame:
@@ -17,18 +22,18 @@ class GameplayInputMapper:
         strafe = self._axis_or_active(state, Intent.STRAFE_RIGHT, Intent.STRAFE_LEFT)
         yaw = self._axis_or_active(state, Intent.YAW_RIGHT, Intent.YAW_LEFT)
 
-        if state.is_active(Intent.ASCEND):
+        if state.active(Intent.ASCEND):
             vertical = VerticalIntent.ASCEND
-        elif state.is_active(Intent.DESCEND):
+        elif state.active(Intent.DESCEND):
             vertical = VerticalIntent.DESCEND
-        elif state.is_active(Intent.LAND):
+        elif state.active(Intent.LAND):
             vertical = VerticalIntent.LAND
         else:
             vertical = VerticalIntent.HOLD
 
-        if state.is_active(Intent.WINCH_LOWER):
+        if state.active(Intent.WINCH_LOWER):
             winch = WinchIntent.LOWER
-        elif state.is_active(Intent.WINCH_RAISE):
+        elif state.active(Intent.WINCH_RAISE):
             winch = WinchIntent.RAISE
         else:
             winch = WinchIntent.NONE
@@ -39,7 +44,7 @@ class GameplayInputMapper:
             yaw=yaw,
             vertical=vertical,
             winch=winch,
-            interact=state.is_active(Intent.INTERACT),
-            toggle_map=state.is_active(Intent.TOGGLE_MAP),
-            look_around=state.is_active(Intent.LOOK_AROUND),
+            interact=state.active(Intent.INTERACT),
+            toggle_map=state.active(Intent.TOGGLE_MAP),
+            look_around=state.active(Intent.LOOK_AROUND),
         )

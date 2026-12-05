@@ -101,6 +101,7 @@ class BabylonOutput(IOutputAdapter):
     # ---------- IOutputAdapter: 3D ----------
     def render_gameplay(self, state: GameState, report: PhysicsReport) -> None:
         self._set_3d_visible(True)
+        self._clear_2d()
         self.sync(report)
 
     # ---------- IOutputAdapter: 2D (HTML/DOM) ----------
