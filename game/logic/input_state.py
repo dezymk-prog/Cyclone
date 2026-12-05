@@ -1,15 +1,19 @@
-from dataclasses import dataclass, field
+from typing import NamedTuple
 from .intent import Intent
 
 
-@dataclass(frozen=True)
-class InputState:
-    """Результат опроса источников ввода с учётом InputConfig."""
-    active: set[Intent] = field(default_factory=set)
-    axes: dict[Intent, float] = field(default_factory=dict)
+class AxisState(NamedTuple):
+    value: float
+    active: bool
 
-    def is_active(self, intent: Intent) -> bool:
-        return intent in self.active
 
-    def axis(self, intent: Intent) -> float:
-        return self.axes.get(intent, 0.0)
+class InputState(NamedTuple):
+    axes: dict[Intent, AxisState]
+
+    def value(self, intent: Intent) -> float:
+        s = self.axes.get(intent)
+        return s.value if s else 0.0
+
+    def active(self, intent: Intent) -> bool:
+        s = self.axes.get(intent)
+        return s.active if s else False

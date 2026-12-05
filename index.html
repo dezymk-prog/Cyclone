@@ -9,9 +9,27 @@
     #renderCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
   </style>
   <script src="scripts/babylon.js"></script>
+  <script src="scripts/babylon.gui.min.js"></script>
   <script src="scripts/brython.min.js"></script>
   <script src="scripts/brython_stdlib.js"></script>
-</head>
+  <script>
+    window.createFullscreenUI = function(name, foreground, scene)
+    {
+        return BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI(name, foreground, scene);
+    };
+    window.setGuiText = function(textBlock, value)
+    {
+        textBlock.text = value;
+    };
+    window.setGuiColor = function(textBlock, value)
+    {
+        textBlock.color = value;
+    };
+    window.setGuiFontSize = function(textBlock, value)
+    {
+        textBlock.fontSize = value;
+    };
+</script></head>
 <body onload="brython({debug: 1, pythonpath: ['.']})">
   <canvas id="renderCanvas" tabindex="0"></canvas>
   <script type="text/python" src="main_web.py"></script>

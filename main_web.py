@@ -4,9 +4,12 @@ from game.map.test_map import build_test_map
 from game.logic.game_config import GameConfig
 from game.logic.game_state import GameState, Helicopter, GameOutcome
 from game.logic.game_logic import GameLogic
-from game.logic.input_config import default_game_input_config
+from game.logic.input_config import default_game_input_config, default_menu_input_config
 from game.logic.input_state_builder import InputStateBuilder
 from game.logic.gameplay_input_mapper import GameplayInputMapper
+from game.logic.game_scene_manager import GameSceneManager
+from game.logic.scenes.main_menu_scene import MainMenuScene
+from game.logic.scenes.results_scene import ResultsScene
 from game.web.web_input_source import WebInputSource
 from game.web.babylon_physics import BabylonPhysics
 from game.web.babylon_output import BabylonOutput
@@ -15,6 +18,22 @@ from game.logic.physics_report import PhysicsReport
 
 
 BABYLON = window.BABYLON
+
+
+# --- Временный сценарий (пока не обсуждали формат файла) ---
+TEMP_SCENARIO = {
+    "initial": "main_menu",
+    "transitions": {
+        "main_menu": {
+            "play_selected": "results",          # временно: сразу в результаты
+            "settings_selected": "main_menu",    # заглушка
+            "quit_selected": "main_menu",        # заглушка
+        },
+        "results": {
+            "continue_selected": "main_menu",
+        },
+    },
+}
 
 
 def start() -> None:
@@ -30,7 +49,7 @@ def start() -> None:
     )
     light.intensity = 1.1
 
-    # Карта и состояние
+    # Карта и состояние (нужны для GameplayScene и ResultsScene)
     world_map = build_test_map()
     config = GameConfig()
     state = GameState(
@@ -40,25 +59,31 @@ def start() -> None:
     )
     logic = GameLogic(state, world_map)
 
-    # Ввод: источник + builder + маппер
+    # Ввод: источник + builder + мапперы + конфиги
     input_source = WebInputSource()
     state_builder = InputStateBuilder()
     gameplay_mapper = GameplayInputMapper()
     game_input_config = default_game_input_config()
+    menu_input_config = default_menu_input_config()
 
     # Физика, вывод, камера
     physics = BabylonPhysics(world_map, config.landing_gear, start_pos=(0.0, 0.0, 6.0))
     output = BabylonOutput(scene, state, world_map)
     camera_controller = WebCameraController(scene, canvas)
 
-    # HUD
-    hud_div = html.DIV(id="hud")
-    document.body <= hud_div
-    hud_div.style = (
-        "position:absolute;top:10px;left:10px;color:#fff;"
-        "font-family:monospace;font-size:14px;z-index:10;"
-        "background:rgba(0,0,0,0.4);padding:8px;border-radius:6px;"
+    # Сцены (пока только меню и результаты)
+    menu_scene = MainMenuScene(
+        items=["Играть", "Настройки", "Выход"],
+        title="Эвакуация",
     )
+    results_scene = ResultsScene(state)
+
+    scenes = {
+        "main_menu": menu_scene,
+        "results": results_scene,
+    }
+
+    scene_manager = GameSceneManager(scenes, TEMP_SCENARIO)
 
     last_report = PhysicsReport(
         position_3d=(0.0, 0.0, 6.0),
@@ -70,24 +95,15 @@ def start() -> None:
         nonlocal last_report
         dt = max(engine.getDeltaTime() / 1000.0, 1.0 / 120.0)
 
-        # Ввод: физические сигналы → Intent → ActionFrame
-        input_state = state_builder.build(input_source, game_input_config)
-        frame = gameplay_mapper.map(input_state)
-
-        intent = logic.tick(frame, last_report, dt)
-        last_report = physics.step(intent, dt)
-        output.sync(last_report)
-        camera_controller.update(last_report, frame.look_around)
-
-        hud = output.hud(last_report)
-        hud_div.text = (
-            f"HP: {hud['hp']}  Fuel: {hud['fuel']}  Slots: {hud['slots_free']}  "
-            f"Storm: {hud['storm']}s  Outcome: {hud['outcome']} "
-            f"pos=({hud['pos_x']},{hud['pos_y']})  yaw={hud['yaw']}  "
-            f"alt={hud['altitude']}  vz={hud['vz']}  "
-            f"landed={hud['landed']}  ground={hud['ground']}  "
-            + (f"({hud['reason']})" if hud['reason'] else "NoReason")
+        # Ввод: объединяем игровой и меню-конфиги
+        input_state = state_builder.build(
+            input_source, [game_input_config, menu_input_config]
         )
+
+        # GameSceneManager: обновление и отрисовка текущей сцены
+        scene_manager.update(input_state, dt)
+        scene_manager.render(output, dt)
+
         scene.render()
 
     engine.runRenderLoop(loop)
