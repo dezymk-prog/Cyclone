@@ -36,8 +36,13 @@ class MainMenuScene:
         pass
 
     # --- обновление ---
-    def update(self, input_state: InputState, dt: float) -> str | None:
+    def update(self, input_state, dt) -> str | None:
         just_pressed = self._just_pressed(input_state)
+
+        if just_pressed:
+            print("just_pressed:", [i.name for i in just_pressed], "pointer:", input_state.pointer_x,
+                  input_state.pointer_y)
+
         self._prev_input_state = input_state
 
         if Intent.MENU_UP in just_pressed:
@@ -46,6 +51,11 @@ class MainMenuScene:
             self.selected = (self.selected + 1) % len(self.items)
         elif Intent.MENU_SELECT in just_pressed:
             return self._on_select()
+        elif Intent.POINTER_CLICK in just_pressed:
+            idx = self._hit_test(input_state.pointer_y)
+            if idx is not None:
+                self.selected = idx
+                return self._on_select()
         return None
 
     def _on_select(self) -> str | None:
@@ -79,3 +89,12 @@ class MainMenuScene:
             color = COLOR_SELECTED if i == self.selected else COLOR_NORMAL
             output.draw_text(ITEMS_X, y, item, ITEMS_SIZE, color)
         output.end_2d()
+
+    def _hit_test(self, py: float) -> int | None:
+        if py < 0.0:
+            return None
+        for i in range(len(self.items)):
+            y = ITEMS_TOP_Y + i * ITEMS_STEP_Y
+            if abs(py - y) < ITEMS_STEP_Y / 2:
+                return i
+        return None

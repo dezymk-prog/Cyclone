@@ -5,8 +5,6 @@ from .intent import Intent
 
 
 class InputStateBuilder:
-    """Применяет один или несколько InputConfig к физическим сигналам источника."""
-
     PRESS_THRESHOLD = 0.7
     RELEASE_THRESHOLD = 0.3
 
@@ -17,6 +15,7 @@ class InputStateBuilder:
     def build(self, source: IInputSource, configs: list[InputConfig]) -> InputState:
         active_codes = source.get_active_codes()
         axis_values = source.get_axis_values()
+        px, py = source.get_pointer_position()
         axes: dict[Intent, AxisState] = {}
 
         for config in configs:
@@ -25,7 +24,7 @@ class InputStateBuilder:
                 if intent is None:
                     continue
                 for b in bindings:
-                    if b.device in ("key", "mouse_button", "gamepad_button"):
+                    if b.device in ("key", "mouse_button", "touch", "gamepad_button"):
                         value = 1.0 if b.code.lower() in active_codes else 0.0
                         active = value > 0.0
                     elif b.device in ("mouse_axis", "gamepad_axis"):
@@ -46,7 +45,6 @@ class InputStateBuilder:
                     if prev_state is None:
                         axes[intent] = AxisState(value=value, active=active)
                     else:
-                        # max по модулю, active по OR
                         if abs(value) > abs(prev_state.value):
                             new_value = value
                         else:
@@ -56,4 +54,4 @@ class InputStateBuilder:
                             active=prev_state.active or active,
                         )
 
-        return InputState(axes=axes)
+        return InputState(axes=axes, pointer_x=px, pointer_y=py)

@@ -41,6 +41,7 @@ def start() -> None:
     canvas.focus()
     canvas.bind("click", lambda ev: canvas.focus())
     engine = BABYLON.Engine.new(canvas, True)
+    # engine.renderEvenInBackground = True
     scene = BABYLON.Scene.new(engine)
     scene.clearColor = BABYLON.Color4.new(0.08, 0.10, 0.14, 1.0)
 

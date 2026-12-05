@@ -9,6 +9,8 @@ class AxisState(NamedTuple):
 
 class InputState(NamedTuple):
     axes: dict[Intent, AxisState]
+    pointer_x: float = -1.0   # нормализованные 0..1, -1 если нет указателя
+    pointer_y: float = -1.0
 
     def value(self, intent: Intent) -> float:
         s = self.axes.get(intent)

@@ -58,4 +58,9 @@ def default_menu_input_config() -> InputConfig:
     cfg.bind(Intent.MENU_RIGHT, Binding("key", "KeyD"), Binding("key", "ArrowRight"))
     cfg.bind(Intent.MENU_SELECT, Binding("key", "Enter"), Binding("key", "Space"))
     cfg.bind(Intent.MENU_BACK, Binding("key", "Escape"))
+    cfg.bind(Intent.POINTER_CLICK,
+             Binding("mouse_button", "mouse_button_0"),
+             Binding("touch", "touch_0"),
+             Binding("gamepad_button", "gamepad_button_0"),
+             Binding("key", "Enter"))
     return cfg

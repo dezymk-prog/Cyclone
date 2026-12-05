@@ -27,4 +27,5 @@ class Intent(Enum):
     MENU_BACK = auto()
 
     # Общие
+    POINTER_CLICK = auto()
     TOGGLE_MOUSE_CAPTURE = auto()

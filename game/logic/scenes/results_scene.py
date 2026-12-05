@@ -41,12 +41,16 @@ class ResultsScene:
         pass
 
     # --- обновление ---
-    def update(self, input_state: InputState, dt: float) -> str | None:
+    def update(self, input_state, dt) -> str | None:
         just_pressed = self._just_pressed(input_state)
         self._prev_input_state = input_state
 
         if Intent.MENU_SELECT in just_pressed:
             return EVENT_CONTINUE
+        if Intent.POINTER_CLICK in just_pressed:
+            # Проверить, попал ли клик в кнопку «В меню»
+            if self._hit_button(input_state.pointer_x, input_state.pointer_y):
+                return EVENT_CONTINUE
         return None
 
     def _just_pressed(self, current: InputState) -> set[Intent]:
@@ -105,3 +109,7 @@ class ResultsScene:
         if s.crash_reason:
             lines.append(f"Причина: {s.crash_reason}")
         return lines
+
+    def _hit_button(self, px: float, py: float) -> bool:
+        # Кнопка «В меню» на BUTTON_X, BUTTON_Y
+        return abs(py - BUTTON_Y) < 0.05 and abs(px - BUTTON_X) < 0.15
