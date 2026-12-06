@@ -3,7 +3,6 @@ from ..intent import Intent
 from ..i_output_adapter import IOutputAdapter
 
 
-# --- Пропорции отрисовки (нормализованные координаты 0..1, y=0 — верх) ---
 TITLE_X = 0.5
 TITLE_Y = 0.15
 TITLE_SIZE = 0.08
@@ -19,15 +18,14 @@ COLOR_NORMAL = (0.7, 0.7, 0.7, 1.0)
 
 
 class MainMenuScene:
-    """Главное меню: заголовок и список пунктов. Навигация и выбор."""
+    """Главное меню: заголовок и список пунктов {label, event}."""
 
-    def __init__(self, items: list[str], title: str = "Эвакуация") -> None:
+    def __init__(self, items: list[dict], title: str = "Меню") -> None:
         self.title = title
-        self.items = items
+        self.items = items          # [{"label": ..., "event": ...}, ...]
         self.selected = 0
         self._prev_input_state: InputState | None = None
 
-    # --- жизненный цикл ---
     def enter(self) -> None:
         self.selected = 0
         self._prev_input_state = None
@@ -35,10 +33,8 @@ class MainMenuScene:
     def exit(self) -> None:
         pass
 
-    # --- обновление ---
-    def update(self, input_state, dt) -> str | None:
+    def update(self, input_state: InputState, dt: float) -> str | None:
         just_pressed = self._just_pressed(input_state)
-
         self._prev_input_state = input_state
 
         if Intent.MENU_UP in just_pressed:
@@ -55,17 +51,11 @@ class MainMenuScene:
         return None
 
     def _on_select(self) -> str | None:
-        """Временно: события по индексу. Позже — из сценария."""
-        if self.selected == 0:
-            return "play_selected"
-        elif self.selected == 1:
-            return "settings_selected"
-        elif self.selected == 2:
-            return "quit_selected"
+        if 0 <= self.selected < len(self.items):
+            return self.items[self.selected]["event"]
         return None
 
     def _just_pressed(self, current: InputState) -> set[Intent]:
-        """Намерения, которые только что стали активными. На старте — пусто."""
         if self._prev_input_state is None:
             return set()
         result: set[Intent] = set()
@@ -76,14 +66,13 @@ class MainMenuScene:
                 result.add(intent)
         return result
 
-    # --- отрисовка ---
     def render(self, output: IOutputAdapter, dt: float) -> None:
         output.begin_2d()
         output.draw_text(TITLE_X, TITLE_Y, self.title, TITLE_SIZE, COLOR_TITLE)
         for i, item in enumerate(self.items):
             y = ITEMS_TOP_Y + i * ITEMS_STEP_Y
             color = COLOR_SELECTED if i == self.selected else COLOR_NORMAL
-            output.draw_text(ITEMS_X, y, item, ITEMS_SIZE, color)
+            output.draw_text(ITEMS_X, y, item["label"], ITEMS_SIZE, color)
         output.end_2d()
 
     def _hit_test(self, py: float) -> int | None:
