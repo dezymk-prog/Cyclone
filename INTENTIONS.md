@@ -3,6 +3,9 @@
 Здесь собрано то, что отложено «на потом», но не забыто. Формат:
 каждый пункт — что сделать, зачем, и (если есть) где в коде.
 
+Устойчивые договорённости (принципы) — в `ARCHITECTURE.md`.
+Этот файл — только задачи.
+
 ---
 
 ## Управление и ввод
@@ -10,6 +13,12 @@
 - [ ] **Сменить `LAND` с `Ctrl` на `KeyC` (или `KeyX`).**
   Причина: `Ctrl+W` закрывает вкладку, `Ctrl+A` выделяет HUD.
   Где: `game/logic/input_config.py`, `default_game_input_config()`.
+
+- [ ] **Модуль с именами сцен и событий.**
+  Причина: сценарист должен знать допустимые имена (`"main_menu"`,
+  `"play_selected"`, ...), чтобы не ошибаться. Модуль с константами
+  и docstring для сценариста.
+  Где: `game/logic/scene_names.py`, `game/logic/event_names.py`.
 
 - [ ] **Pointer lock для мыши (3D).**
   Причина: мышь должна задавать `target_yaw` в геймплее, а не упираться в край экрана.
@@ -48,6 +57,11 @@
 - [ ] **Графический HUD на Canvas.**
   Причина: временное решение — HTML-полоски. Позже — Canvas или Babylon GUI с анимацией.
   Где: `GameplayScene._render_hud`, `BabylonOutput`.
+
+- [ ] **HUD/меню на Babylon GUI — уточнение.**
+  Причина: `AdvancedDynamicTexture.CreateFullscreenUI`, `TextBlock`/`Rectangle`.
+  Обёртки: `createFullscreenUI`, `setGuiText`, `setGuiColor`, `setGuiFontSize`.
+  Где: `game/web/babylon_output.py`, `index.html`.
 
 - [ ] **HUD: полоска вертикальной скорости.**
   Причина: в концепте — полоска `vz`, растущая от высоты. Сейчас — только текст.
@@ -97,9 +111,61 @@
   Причина: нестабильный «чёрный экран» после «Выход → Играть». Возможно, камера не сбрасывается.
   Где: `WebCameraController.reset()`, `GameplayScene.enter()`.
 
+- [ ] **Загрузка модели вертолёта из Blender (`.glb`).**
+  Причина: заменить процедурную пирамиду на реальную модель.
+  Где: экспорт из Blender (`+Y Up`, `.glb`), `babylonjs.loaders.min.js`
+  в `index.html`, `BabylonAssetLoader` для `.glb`,
+  `BabylonOutput.set_helicopter_mesh(mesh)`.
+
+- [ ] **`LoadingGameplayScene` с реальной загрузкой.**
+  Причина: сейчас заглушка (фиктивный прогресс). Заменить на `AssetManager`.
+  Где: `LoadingGameplayScene`, `AssetManager`, `main_web.py`.
+
+- [ ] **`loading_failed` в сценарии.**
+  Причина: при ошибке загрузки возврат в `main_menu`, а не в `gameplay`.
+  Где: `main_scenario.json` (`transitions` для `loading_gameplay`:
+  `"loading_failed": "main_menu"`).
+
+- [ ] **Параметры геймплея в сценарий (уточнение).**
+  Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
+  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
+  `main_scenario.json`.
+
 - [ ] **Пауза в геймплее (Esc).**
   Причина: в сценарии у `gameplay` есть `items` (`Продолжить`, `Настройки`, `В меню`), но Esc не обрабатывается.
   Где: `GameplayScene` (Esc → показать меню), `InputConfig` (`Intent.PAUSE`).
+
+- [ ] **`AssetManager` и `IAssetLoader`.**
+  Причина: логика обсуждена (сценарий — «что» грузить, `AssetManager` —
+  «как»), но код не написан.
+  Где: `game/logic/asset_manager.py`, `game/logic/i_asset_loader.py`,
+  `game/web/babylon_asset_loader.py`, `game/panda/panda_asset_loader.py`.
+
+- [ ] **Валидация сценария (схема).**
+  Причина: `_build_scenes`/`AssetManager` ловят часть ошибок, но нет полной
+  схемы (обязательные поля, `version`, `items`, `assets`, события).
+  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
+
+- [ ] **Логирование ошибок сценариста.**
+  Причина: сценарист должен видеть ошибки (неизвестная сцена, ресурс,
+  событие). Сейчас — `print` в консоль.
+  Где: единый логгер (`console.error` в вебе, файл в Panda3D).
+
+- [ ] **`AssetManager` и `IAssetLoader`.**
+  Причина: логика обсуждена (сценарий — «что» грузить, `AssetManager` —
+  «как»), но код не написан.
+  Где: `game/logic/asset_manager.py`, `game/logic/i_asset_loader.py`,
+  `game/web/babylon_asset_loader.py`, `game/panda/panda_asset_loader.py`.
+
+- [ ] **Валидация сценария (схема).**
+  Причина: `_build_scenes`/`AssetManager` ловят часть ошибок, но нет полной
+  схемы (обязательные поля, `version`, `items`, `assets`, события).
+  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
+
+- [ ] **Логирование ошибок сценариста.**
+  Причина: сценарист должен видеть ошибки (неизвестная сцена, ресурс,
+  событие). Сейчас — `print` в консоль.
+  Где: единый логгер (`console.error` в вебе, файл в Panda3D).
 
 ---
 
