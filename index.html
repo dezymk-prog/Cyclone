@@ -15,15 +15,55 @@
     }
     #loading-overlay img { width: 64px; height: 64px; }
   </style>
-<script>
-window.loadModel = function(scene, objName, rootUrl, fileName) {
-    return BABYLON.SceneLoader.ImportMeshAsync(objName, rootUrl, fileName, scene);
-};
-</script>
   <script src="scripts/babylon.js"></script>
   <script src="scripts/babylonjs.loaders.min.js"></script>
+  <script src="scripts/babylon.gui.min.js"></script>
   <script src="scripts/brython.min.js"></script>
   <script src="scripts/brython_stdlib.js"></script>
+  <script>
+    window.loadModel = function(scene, objName, rootUrl, fileName) {
+        return BABYLON.SceneLoader.ImportMeshAsync(objName, rootUrl, fileName, scene);
+    };
+
+    window.createFullscreenUI = function(name, foreground, scene) {
+        return BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI(name, foreground, scene);
+    };
+
+    window.createGuiText = function(ui, text, left, top, size, color, align) {
+        let tb = new BABYLON.GUI.TextBlock();
+        tb.text = text;
+        tb.color = color;
+        tb.fontSize = size;
+        if (align === "center") {
+            tb.horizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_CENTER;
+            tb.left = 0;
+            tb.textHorizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_CENTER;
+        } else {
+            tb.horizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_LEFT;
+            tb.left = left;
+            tb.textHorizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_LEFT;
+        }
+        tb.top = top;
+        tb.verticalAlignment = BABYLON.GUI.Control.VERTICAL_ALIGNMENT_TOP;
+        tb.textVerticalAlignment = BABYLON.GUI.Control.VERTICAL_ALIGNMENT_TOP;
+        ui.addControl(tb);
+        return tb;
+    };
+
+    window.createGuiRect = function(ui, left, top, width, height, color) {
+        let rect = new BABYLON.GUI.Rectangle();
+        rect.left = left;
+        rect.top = top;
+        rect.width = width;
+        rect.height = height;
+        rect.horizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_LEFT;
+        rect.verticalAlignment = BABYLON.GUI.Control.VERTICAL_ALIGNMENT_TOP;
+        rect.color = "transparent";
+        rect.background = color;
+        ui.addControl(rect);
+        return rect;
+    };
+  </script>
 </head>
 <body onload="brython({debug: 1, pythonpath: ['.']})">
   <canvas id="renderCanvas" tabindex="0"></canvas>

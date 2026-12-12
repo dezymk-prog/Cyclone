@@ -100,8 +100,13 @@
   - Сцена рисует 2D в нормализованных координатах (0..1), адаптер решает,
     как отобразить.
 
-- **Веб:** 3D через Babylon, 2D через Babylon GUI (позже — сейчас HTML/DOM,
-  но это временно, из-за `Ctrl+A`-выделения).
+- **Веб:** 3D через Babylon, 2D через Babylon GUI
+  (`AdvancedDynamicTexture.CreateFullscreenUI`, `TextBlock`/`Rectangle`).
+  - Обёртки в `index.html`: `createFullscreenUI`, `createGuiText`,
+    `createGuiRect` — весь JS-код внутри, где `this` правильный,
+    `_markAsDirty` не падает.
+  - `draw_text` решает выравнивание по `x`: `x == 0.5` — центр, иначе —
+    левый край (временно, до добавления `align` в интерфейс).
 
 - **Panda3D:** 3D через Panda3D, 2D через `aspect2d`/`DirectGUI`.
 

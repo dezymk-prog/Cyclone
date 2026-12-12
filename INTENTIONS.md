@@ -10,9 +10,8 @@
 
 ## Управление и ввод
 
-- [ ] **Сменить `LAND` с `Ctrl` на `KeyC` (или `KeyX`).**
-  Причина: `Ctrl+W` закрывает вкладку, `Ctrl+A` выделяет HUD.
-  Где: `game/logic/input_config.py`, `default_game_input_config()`.
+- [x] **Сменить `LAND` с `Ctrl` на `KeyC`.**
+  Сделано. `Ctrl+W` больше не закрывает вкладку при посадке.
 
 - [ ] **Модуль с именами сцен и событий.**
   Причина: сценарист должен знать допустимые имена (`"main_menu"`,
@@ -42,26 +41,27 @@
   Где: `game/logic/scenes/settings_scene.py`, `InputConfig`, `default_game_input_config()`.
 
 - [ ] **Валидация файла сценария (схема).**
-  Причина: `GameSceneManager._validate` проверяет переходы, но не структуру (обязательные поля, `version`, `items`, события из `items` в `transitions`).
-  Где: `game/logic/scenario_version.py` или отдельный `scenario_validator.py`.
+  Причина: `GameSceneManager._validate` проверяет переходы, но не структуру (обязательные поля, `version`, `items`, события из `items` в `transitions`, `assets`).
+  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
 
 ---
 
 ## HUD и вывод
 
-- [ ] **Вернуться на Babylon GUI для HUD/меню.**
-  Причина: HTML/DOM даёт `Ctrl+A`-выделение текста, «выделенный» HUD.
-  Где: `game/web/babylon_output.py` (`begin_2d`/`draw_*` через `AdvancedDynamicTexture`), обёртки в `index.html` (`CreateFullscreenUI`, `setGuiText` и т.д.).
-  Детали: 2D-слой — `AdvancedDynamicTexture.CreateFullscreenUI`, `TextBlock`/`Rectangle`, обёртки для `_markAsDirty`.
+- [x] **Вернуться на Babylon GUI для HUD/меню.**
+  Сделано. `Ctrl+A` больше не выделяет текст.
+
+- [ ] **`draw_text` — убрать хак с `x == 0.5`.**
+  Причина: сейчас `draw_text` решает выравнивание по `x == 0.5` (центр) или иначе (левый край). Это хрупко: текст с `x != 0.5`, который должен быть центрирован, сломается.
+  Где: `IOutputAdapter.draw_text` (добавить `align`), `BabylonOutput.draw_text`, `GameplayScene._render_hud`, `MainMenuScene.render`, `ResultsScene.render`.
+
+- [ ] **`draw_rect` — прижатие к правому краю.**
+  Причина: `FUEL_BAR_X = 0.95`, полоса начинается в `0.95 * width`, правый край в `0.97 * width`. Если нужно прижать к правому краю (`1.0`), нужен `alignment = RIGHT` или `left = (1 - w) * width`.
+  Где: `BabylonOutput.draw_rect`, `GameplayScene._render_hud`.
 
 - [ ] **Графический HUD на Canvas.**
-  Причина: временное решение — HTML-полоски. Позже — Canvas или Babylon GUI с анимацией.
+  Причина: временное решение — Babylon GUI (текст/полоски). Позже — Canvas или Babylon GUI с анимацией.
   Где: `GameplayScene._render_hud`, `BabylonOutput`.
-
-- [ ] **HUD/меню на Babylon GUI — уточнение.**
-  Причина: `AdvancedDynamicTexture.CreateFullscreenUI`, `TextBlock`/`Rectangle`.
-  Обёртки: `createFullscreenUI`, `setGuiText`, `setGuiColor`, `setGuiFontSize`.
-  Где: `game/web/babylon_output.py`, `index.html`.
 
 - [ ] **HUD: полоска вертикальной скорости.**
   Причина: в концепте — полоска `vz`, растущая от высоты. Сейчас — только текст.
@@ -75,9 +75,26 @@
   Причина: `IOutputAdapter` готов, но `PandaOutput` не реализован.
   Где: `game/panda/panda_output.py`.
 
----Lfkmit
+---
 
 ## Геймплей и механики
+
+- [ ] **Загрузка модели вертолёта из Blender (`.glb`).**
+  Причина: заменить процедурную пирамиду на реальную модель. Пробная загрузка сработала (через `window.loadModel`), но откатили. Нужно перенести в `LoadingGameplayScene` (или временно оставить в `main_web.py`).
+  Где: экспорт из Blender (`+Y Up`, `.glb`), `babylonjs.loaders.min.js` в `index.html`, `BabylonAssetLoader` для `.glb`, `BabylonOutput.set_helicopter_mesh(mesh)`.
+  Детали: `window.loadModel(objName, rootUrl, fileName)` в `index.html`; `SceneLoader.ImportMeshAsync(objName, rootUrl, fileName, scene)`.
+
+- [ ] **`LoadingGameplayScene` с реальной загрузкой.**
+  Причина: сейчас заглушка (фиктивный прогресс). Заменить на `AssetManager`.
+  Где: `LoadingGameplayScene`, `AssetManager`, `main_web.py`.
+
+- [ ] **`loading_failed` в сценарии.**
+  Причина: при ошибке загрузки возврат в `main_menu`, а не в `gameplay`.
+  Где: `main_scenario.json` (`transitions` для `loading_gameplay`: `"loading_failed": "main_menu"`).
+
+- [ ] **Параметры геймплея в сценарий.**
+  Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
+  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`, `main_scenario.json`.
 
 - [ ] **Груз и лебёдка.**
   Причина: центральная механика концепта.
@@ -111,61 +128,9 @@
   Причина: нестабильный «чёрный экран» после «Выход → Играть». Возможно, камера не сбрасывается.
   Где: `WebCameraController.reset()`, `GameplayScene.enter()`.
 
-- [ ] **Загрузка модели вертолёта из Blender (`.glb`).**
-  Причина: заменить процедурную пирамиду на реальную модель.
-  Где: экспорт из Blender (`+Y Up`, `.glb`), `babylonjs.loaders.min.js`
-  в `index.html`, `BabylonAssetLoader` для `.glb`,
-  `BabylonOutput.set_helicopter_mesh(mesh)`.
-
-- [ ] **`LoadingGameplayScene` с реальной загрузкой.**
-  Причина: сейчас заглушка (фиктивный прогресс). Заменить на `AssetManager`.
-  Где: `LoadingGameplayScene`, `AssetManager`, `main_web.py`.
-
-- [ ] **`loading_failed` в сценарии.**
-  Причина: при ошибке загрузки возврат в `main_menu`, а не в `gameplay`.
-  Где: `main_scenario.json` (`transitions` для `loading_gameplay`:
-  `"loading_failed": "main_menu"`).
-
-- [ ] **Параметры геймплея в сценарий (уточнение).**
-  Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
-  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
-  `main_scenario.json`.
-
 - [ ] **Пауза в геймплее (Esc).**
   Причина: в сценарии у `gameplay` есть `items` (`Продолжить`, `Настройки`, `В меню`), но Esc не обрабатывается.
   Где: `GameplayScene` (Esc → показать меню), `InputConfig` (`Intent.PAUSE`).
-
-- [ ] **`AssetManager` и `IAssetLoader`.**
-  Причина: логика обсуждена (сценарий — «что» грузить, `AssetManager` —
-  «как»), но код не написан.
-  Где: `game/logic/asset_manager.py`, `game/logic/i_asset_loader.py`,
-  `game/web/babylon_asset_loader.py`, `game/panda/panda_asset_loader.py`.
-
-- [ ] **Валидация сценария (схема).**
-  Причина: `_build_scenes`/`AssetManager` ловят часть ошибок, но нет полной
-  схемы (обязательные поля, `version`, `items`, `assets`, события).
-  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
-
-- [ ] **Логирование ошибок сценариста.**
-  Причина: сценарист должен видеть ошибки (неизвестная сцена, ресурс,
-  событие). Сейчас — `print` в консоль.
-  Где: единый логгер (`console.error` в вебе, файл в Panda3D).
-
-- [ ] **`AssetManager` и `IAssetLoader`.**
-  Причина: логика обсуждена (сценарий — «что» грузить, `AssetManager` —
-  «как»), но код не написан.
-  Где: `game/logic/asset_manager.py`, `game/logic/i_asset_loader.py`,
-  `game/web/babylon_asset_loader.py`, `game/panda/panda_asset_loader.py`.
-
-- [ ] **Валидация сценария (схема).**
-  Причина: `_build_scenes`/`AssetManager` ловят часть ошибок, но нет полной
-  схемы (обязательные поля, `version`, `items`, `assets`, события).
-  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
-
-- [ ] **Логирование ошибок сценариста.**
-  Причина: сценарист должен видеть ошибки (неизвестная сцена, ресурс,
-  событие). Сейчас — `print` в консоль.
-  Где: единый логгер (`console.error` в вебе, файл в Panda3D).
 
 ---
 
@@ -187,25 +152,23 @@
   Причина: прогресс игрока, настройки. Позже.
   Где: `localStorage` (веб), файл (Panda3D).
 
-- [ ] **Вынести константы геймплея из кода в сценарий.**
-  Причина: сейчас `GameConfig` (`max_hp`, `max_fuel`, `fuel_burn_per_second`,
-  `landing_speed`, `storm_duration`, `hard_landing_vertical_speed`, ...),
-  `LandingGearConfig` (`contact_points`, `max_landing_slope`, `landing_epsilon`),
-  а также константы физики (`accel_forward`, `accel_strafe`, `accel_vertical`,
-  `gravity`, `drag`, `yaw_speed`, `sink_speed`) захардкожены в Python.
-  Их значения должны задаваться сценарием (JSON), чтобы менять баланс
-  без правки кода и чтобы сценарий был единственным источником истины
-  о параметрах игры. «Хотелка», не сейчас.
-  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
-  `main_web.py` (чтение параметров из сценария), `scenario_version.py`
-  (версия формата при добавлении полей).
+- [ ] **`AssetManager` и `IAssetLoader`.**
+  Причина: логика обсуждена (сценарий — «что» грузить, `AssetManager` — «как»), но код не написан.
+  Где: `game/logic/asset_manager.py`, `game/logic/i_asset_loader.py`, `game/web/babylon_asset_loader.py`, `game/panda/panda_asset_loader.py`.
+
+- [ ] **Валидация сценария (схема).**
+  Причина: `_build_scenes`/`AssetManager` ловят часть ошибок, но нет полной схемы (обязательные поля, `version`, `items`, `assets`, события).
+  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
+
+- [ ] **Логирование ошибок сценариста.**
+  Причина: сценарист должен видеть ошибки (неизвестная сцена, ресурс, событие). Сейчас — `print` в консоль.
+  Где: единый логгер (`console.error` в вебе, файл в Panda3D).
 
 ---
 
 ## Мелочи
 
 - [ ] **Убрать отладочные `print`** (`main_menu_scene.py`, `web_input_source.py`) — или обернуть в `if DEBUG:`.
-- [ ] **`index.html`:** убрать `babylon.gui.min.js` и обёртки, если не используем (или оставить, если вернёмся на GUI).
 - [ ] **`_hit_test` в `MainMenuScene`:** добавить `px` (сейчас только `py`).
 - [ ] **`show_error_on_overlay`:** экранировать HTML в сообщении об ошибке.
 - [ ] **`world_map.py`:** дубликат `water_level_at` (определён дважды) — убрать.

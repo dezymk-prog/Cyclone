@@ -39,7 +39,7 @@ def default_game_input_config() -> InputConfig:
     cfg.bind(Intent.YAW_RIGHT, Binding("key", "KeyE"))
     cfg.bind(Intent.ASCEND, Binding("key", "Space"))
     cfg.bind(Intent.DESCEND, Binding("key", "ShiftLeft"))
-    cfg.bind(Intent.LAND, Binding("key", "ControlLeft"))
+    cfg.bind(Intent.LAND, Binding("key", "KeyC"))
     cfg.bind(Intent.WINCH_LOWER, Binding("key", "KeyR"))
     cfg.bind(Intent.WINCH_RAISE, Binding("key", "KeyF"))
     cfg.bind(Intent.INTERACT, Binding("key", "Enter"))

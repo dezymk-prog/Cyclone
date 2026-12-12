@@ -1,4 +1,4 @@
-from browser import window, document, html
+from browser import window
 from ..logic.game_state import GameState
 from ..logic.physics_report import PhysicsReport
 from ..map.world_map import WorldMap
@@ -19,7 +19,7 @@ class BabylonOutput(IOutputAdapter):
         self._map_meshes = []
         self._build_map_meshes()
 
-        # --- 3D: вертолёт ---
+        # --- 3D: вертолёт (пирамида; позже — модель) ---
         self.heli_mesh = BABYLON.MeshBuilder.CreateCylinder(
             "heli",
             {
@@ -38,13 +38,9 @@ class BabylonOutput(IOutputAdapter):
         # 3D-меши по умолчанию скрыты — показываются в render_gameplay
         self._set_3d_visible(False)
 
-        # --- 2D: HTML-слой поверх canvas ---
-        self._ui = html.DIV()
-        self._ui.style = (
-            "position:absolute;top:0;left:0;width:100%;height:100%;"
-            "pointer-events:none;z-index:10;"
-        )
-        document.body <= self._ui
+        # --- 2D: Babylon GUI (полноэкранный слой поверх 3D) ---
+        self._ui = window.createFullscreenUI("ui", True, scene)
+        self._ui_elements = []
 
     # ---------- 3D ----------
     def _build_map_meshes(self) -> None:
@@ -104,7 +100,7 @@ class BabylonOutput(IOutputAdapter):
         self._clear_2d()
         self.sync(report)
 
-    # ---------- IOutputAdapter: 2D (HTML/DOM) ----------
+    # ---------- IOutputAdapter: 2D (Babylon GUI) ----------
     def begin_2d(self) -> None:
         self._set_3d_visible(False)
         self._clear_2d()
@@ -113,42 +109,43 @@ class BabylonOutput(IOutputAdapter):
         pass
 
     def _clear_2d(self) -> None:
-        # Удаляем всех детей контейнера
-        while self._ui.firstChild:
-            self._ui.removeChild(self._ui.firstChild)
+        for el in self._ui_elements:
+            self._ui.removeControl(el)
+        self._ui_elements.clear()
 
     def draw_text(self, x: float, y: float, text: str, size: float, color) -> None:
-        el = html.SPAN()
-        el.text = text
-        px_size = int(size * window.innerHeight)
-        el.style = (
-            f"position:absolute;"
-            f"left:{x * 100:.2f}%;"
-            f"top:{y * 100:.2f}%;"
-            f"transform:translate(-50%,-50%);"
-            f"font-size:{px_size}px;"
-            f"font-family:monospace;"
-            f"color:{self._color_to_css(color)};"
-            f"white-space:nowrap;"
-        )
-        self._ui <= el
+        sw = window.innerWidth
+        sh = window.innerHeight
+        px_y = int(y * sh)
+        px_size = int(size * sh)
+        css_color = self._color_to_css(color)
 
-    def draw_rect(self, x: float, y: float, w: float, h: float, color) -> None:
-        el = html.DIV()
-        el.style = (
-            f"position:absolute;"
-            f"left:{x * 100:.2f}%;"
-            f"top:{y * 100:.2f}%;"
-            f"width:{w * 100:.2f}%;"
-            f"height:{h * 100:.2f}%;"
-            f"background:{self._color_to_css(color)};"
-        )
-        self._ui <= el
+        if abs(x - 0.5) < 0.001:
+            # Центрированный текст (заголовки, пункты меню)
+            el = window.createGuiText(
+                self._ui, text, 0, px_y, px_size, css_color, "center"
+            )
+        else:
+            # Текст от левого края (HUD)
+            px_x = int(x * sw)
+            el = window.createGuiText(
+                self._ui, text, px_x, px_y, px_size, css_color, "left"
+            )
+        self._ui_elements.append(el)
+
+    def draw_rect(self, x, y, w, h, color):
+        sw = window.innerWidth
+        sh = window.innerHeight
+        px_x = int(x * sw)
+        px_y = int(y * sh)
+        px_w = int(w * sw)
+        px_h = int(h * sh)
+        css_color = self._color_to_css(color)
+        el = window.createGuiRect(self._ui, px_x, px_y, f"{px_w}px", f"{px_h}px", css_color)
+        self._ui_elements.append(el)
 
     def draw_progress_bar(self, x: float, y: float, w: float, h: float, value: float, color) -> None:
-        # Фон
         self.draw_rect(x, y, w, h, (0.2, 0.2, 0.2, 1.0))
-        # Заполнение
         fill_w = w * max(0.0, min(1.0, value))
         if fill_w > 0.0:
             self.draw_rect(x, y, fill_w, h, color)
