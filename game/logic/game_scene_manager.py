@@ -1,5 +1,5 @@
-from .input_state import InputState
-from .i_output_adapter import IOutputAdapter
+from ..contracts.input_state import InputState
+from ..output.i_output_adapter import IOutputAdapter
 from .scenario_version import adapt_scenario
 
 

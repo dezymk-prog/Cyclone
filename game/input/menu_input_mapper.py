@@ -1,6 +1,6 @@
-from .input_state import InputState
-from .intent import Intent
-from .menu_action import MenuAction
+from ..contracts.input_state import InputState
+from ..contracts.intent import Intent
+from ..contracts.menu_action import MenuAction
 
 
 class MenuInputMapper:

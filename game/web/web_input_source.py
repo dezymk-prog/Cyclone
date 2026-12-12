@@ -1,5 +1,5 @@
 from browser import window, document
-from game.logic.i_input_source import IInputSource
+from game.input.i_input_source import IInputSource
 
 
 class WebInputSource:

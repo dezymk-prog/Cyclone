@@ -1,12 +1,12 @@
 import math
 
-from .action_frame import ActionFrame, VerticalIntent, WinchIntent
+from ..contracts.action_frame import ActionFrame, VerticalIntent, WinchIntent
 from .game_config import GameConfig
 from .game_state import (
     GameState, GameOutcome, Helicopter, WinchState,
 )
-from .physics_intent import PhysicsIntent
-from .physics_report import (
+from ..contracts.physics_intent import PhysicsIntent
+from ..contracts.physics_report import (
     PhysicsReport, HelicopterWorldContact, CargoWorldContact,
     HelicopterCargoContact, CargoAttachFailed,
 )

@@ -1,6 +1,6 @@
-from ..input_state import InputState
-from ..intent import Intent
-from ..i_output_adapter import IOutputAdapter
+from ...contracts.input_state import InputState
+from ...contracts.intent import Intent
+from ...output.i_output_adapter import IOutputAdapter
 
 
 TITLE_X = 0.5

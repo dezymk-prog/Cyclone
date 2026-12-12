@@ -1,8 +1,8 @@
 from browser import window
 from ..logic.game_state import GameState
-from ..logic.physics_report import PhysicsReport
+from ..contracts.physics_report import PhysicsReport
 from ..map.world_map import WorldMap
-from ..logic.i_output_adapter import IOutputAdapter
+from ..output.i_output_adapter import IOutputAdapter
 import math
 
 

@@ -1,7 +1,7 @@
 from .i_input_source import IInputSource
 from .input_config import InputConfig
-from .input_state import InputState, AxisState
-from .intent import Intent
+from ..contracts.input_state import InputState, AxisState
+from ..contracts.intent import Intent
 
 
 class InputStateBuilder:

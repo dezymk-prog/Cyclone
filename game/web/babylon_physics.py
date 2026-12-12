@@ -1,7 +1,7 @@
 from browser import window
-from ..logic.physics_intent import PhysicsIntent
-from ..logic.physics_report import PhysicsReport, ContactInfo, HelicopterWorldContact
-from ..logic.action_frame import VerticalIntent
+from ..contracts.physics_intent import PhysicsIntent
+from ..contracts.physics_report import PhysicsReport, ContactInfo, HelicopterWorldContact
+from ..contracts.action_frame import VerticalIntent
 import math
 
 

@@ -5,9 +5,9 @@ from game.map.test_map import build_test_map
 from game.logic.game_config import GameConfig
 from game.logic.game_state import GameState, Helicopter
 from game.logic.game_logic import GameLogic
-from game.logic.input_config import default_game_input_config, default_menu_input_config
-from game.logic.input_state_builder import InputStateBuilder
-from game.logic.gameplay_input_mapper import GameplayInputMapper
+from game.input.input_config import default_game_input_config, default_menu_input_config
+from game.input.input_state_builder import InputStateBuilder
+from game.input.gameplay_input_mapper import GameplayInputMapper
 from game.logic.game_scene_manager import GameSceneManager
 from game.logic.scenes.main_menu_scene import MainMenuScene
 from game.logic.scenes.loading_gameplay_scene import LoadingGameplayScene
@@ -18,7 +18,7 @@ from game.web.web_input_source import WebInputSource
 from game.web.babylon_physics import BabylonPhysics
 from game.web.babylon_output import BabylonOutput
 from game.web.camera_controller import WebCameraController
-from game.logic.physics_report import PhysicsReport
+from game.contracts.physics_report import PhysicsReport
 
 
 BABYLON = window.BABYLON
@@ -109,6 +109,7 @@ def start(scenario: dict) -> None:
     physics = BabylonPhysics(world_map, config.landing_gear, start_pos=(0.0, 0.0, 6.0))
     output = BabylonOutput(scene, state, world_map)
     camera_controller = WebCameraController(scene, canvas)
+    window.camera_controller_camera = camera_controller.camera #debug
 
     last_report = PhysicsReport(
         position_3d=(0.0, 0.0, 6.0),

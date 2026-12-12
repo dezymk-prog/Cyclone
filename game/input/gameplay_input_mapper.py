@@ -1,6 +1,6 @@
-from .action_frame import ActionFrame, VerticalIntent, WinchIntent
-from .input_state import InputState
-from .intent import Intent
+from ..contracts.action_frame import ActionFrame, VerticalIntent, WinchIntent
+from ..contracts.input_state import InputState
+from ..contracts.intent import Intent
 
 
 class GameplayInputMapper:

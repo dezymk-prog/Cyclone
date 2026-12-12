@@ -1,4 +1,4 @@
-from ..i_output_adapter import IOutputAdapter
+from ...output.i_output_adapter import IOutputAdapter
 
 
 TITLE_X = 0.5

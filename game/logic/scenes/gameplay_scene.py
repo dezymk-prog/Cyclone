@@ -1,10 +1,10 @@
 from ..game_state import GameState, GameOutcome, Helicopter
 from ..game_logic import GameLogic
-from ..physics_report import PhysicsReport
-from ..input_state import InputState
-from ..intent import Intent
-from ..i_output_adapter import IOutputAdapter
-from ..gameplay_input_mapper import GameplayInputMapper
+from ...contracts.physics_report import PhysicsReport
+from ...contracts.input_state import InputState
+from ...contracts.intent import Intent
+from ...output.i_output_adapter import IOutputAdapter
+from ...input.gameplay_input_mapper import GameplayInputMapper
 
 
 EVENT_GAME_FINISHED = "game_finished"

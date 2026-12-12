@@ -1,7 +1,7 @@
 from ..game_state import GameState, GameOutcome, ScientistState, EquipmentState
-from ..input_state import InputState
-from ..intent import Intent
-from ..i_output_adapter import IOutputAdapter
+from ...contracts.input_state import InputState
+from ...contracts.intent import Intent
+from ...output.i_output_adapter import IOutputAdapter
 
 
 # --- Пропорции (нормализованные координаты 0..1, y=0 — верх) ---

@@ -1,7 +1,7 @@
 from typing import Protocol
 
-from .game_state import GameState
-from .physics_report import PhysicsReport
+from ..logic.game_state import GameState
+from ..contracts.physics_report import PhysicsReport
 
 
 class IOutputAdapter(Protocol):

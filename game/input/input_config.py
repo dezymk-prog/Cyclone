@@ -1,6 +1,6 @@
 # game/logic/input_config.py — чистый Python
 from dataclasses import dataclass, field
-from .intent import Intent
+from ..contracts.intent import Intent
 
 
 @dataclass(frozen=True)

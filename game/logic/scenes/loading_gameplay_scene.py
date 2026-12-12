@@ -1,4 +1,4 @@
-from ..i_output_adapter import IOutputAdapter
+from ...output.i_output_adapter import IOutputAdapter
 
 
 # --- Пропорции (нормализованные координаты 0..1, y=0 — верх) ---
