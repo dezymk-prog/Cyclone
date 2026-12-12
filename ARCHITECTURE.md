@@ -15,7 +15,7 @@
 
 - **Привязки ввода — настройка движка, не часть сценария.**
   - `InputConfig` (`default_game_input_config()` / `default_menu_input_config()`)
-    живёт в движке. Сценарий не содержит `"MENU_UP": ["KeyW"]`.
+    живёт в `game/input/`. Сценарий не содержит `"MENU_UP": ["KeyW"]`.
   - Причина: привязки платформозависимы (веб `KeyW`, Panda3D `"w"`).
     Сценарий должен быть платформонезависимым.
   - Привязки в игре переназначаемы (настройка движка), в меню — фиксированы.
@@ -39,7 +39,57 @@
 
 ---
 
-## 2. Ввод
+## 2. Структура проекта
+game/
+├── contracts/ # контракты между слоями (данные, не правила)
+│ ├── action_frame.py # ActionFrame, VerticalIntent, WinchIntent
+│ ├── intent.py # Intent
+│ ├── input_state.py # InputState, AxisState
+│ ├── menu_action.py # MenuAction
+│ ├── physics_intent.py # PhysicsIntent
+│ └── physics_report.py # PhysicsReport, ContactInfo, события
+├── input/ # механизмы ввода (не контракты)
+│ ├── i_input_source.py
+│ ├── input_config.py
+│ ├── input_state_builder.py
+│ ├── gameplay_input_mapper.py
+│ └── menu_input_mapper.py
+├── output/ # интерфейс вывода
+│ └── i_output_adapter.py
+├── logic/ # правила, состояние, сцены
+│ ├── game_config.py
+│ ├── game_logic.py
+│ ├── game_scene_manager.py
+│ ├── game_state.py
+│ ├── scenario_version.py
+│ └── scenes/
+│ ├── gameplay_scene.py
+│ ├── loading_gameplay_scene.py
+│ ├── loading_results_scene.py
+│ ├── main_menu_scene.py
+│ └── results_scene.py
+├── map/ # карта
+│ ├── test_map.py
+│ └── world_map.py
+├── web/ # веб-реализации
+│ ├── babylon_output.py
+│ ├── babylon_physics.py
+│ ├── camera_controller.py
+│ └── web_input_source.py
+└── panda/ # Panda3D-реализации (позже)
+├── panda_input_source.py
+└── panda_main.py
+
+- **`contracts/`** — всё, что пересекает границы: `ActionFrame`, `Intent`,
+  `InputState`, `MenuAction`, `PhysicsIntent`, `PhysicsReport`.
+- **`input/`** — механизмы ввода: источник, конфиг, builder, мапперы.
+- **`output/`** — интерфейс вывода.
+- **`logic/`** — правила, состояние, сцены, `GameSceneManager`, версионность.
+- **`web/`** и **`panda/`** — реализации.
+
+---
+
+## 3. Ввод
 
 - **Три уровня:** физический ввод → `Intent` → событие.
   - Физический ввод: `KeyW`, `mouse_button_0`, `touch_0` (веб/Panda разные).
@@ -69,7 +119,7 @@
 
 ---
 
-## 3. Сцены
+## 4. Сцены
 
 - **Сцена** — то, что игрок видит сейчас.
   - Получает `InputState`, обрабатывает по-своему, возвращает событие
@@ -92,7 +142,7 @@
 
 ---
 
-## 4. Вывод
+## 5. Вывод
 
 - **`IOutputAdapter`** — интерфейс.
   - `render_gameplay`, `begin_2d`/`end_2d`, `draw_text`/`draw_rect`/
@@ -115,7 +165,7 @@
 
 ---
 
-## 5. Версионность
+## 6. Версионность
 
 - **Версионность — только для сценария.** Ввод пользователя не
   версионируется и с версионностью сценария не связан.
@@ -150,7 +200,7 @@
 
 ---
 
-## 6. Открытые вопросы (в разработке)
+## 7. Открытые вопросы (в разработке)
 
 - **`AssetManager` / `IAssetLoader`:** логика обсуждена (сценарий — «что»
   грузить, `AssetManager` — «как»), но код не написан. Детали — в
