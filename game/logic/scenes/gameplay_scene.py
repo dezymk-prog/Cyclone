@@ -1,3 +1,4 @@
+from loaders.asset_status import AssetStatus
 from ..game_state import GameState, GameOutcome, Helicopter
 from ..game_logic import GameLogic
 from ...contracts.physics_report import PhysicsReport
@@ -29,6 +30,9 @@ COLOR_HP = (0.3, 0.8, 0.3, 1.0)
 COLOR_FUEL = (0.3, 0.6, 0.9, 1.0)
 COLOR_TEXT = (0.9, 0.9, 0.9, 1.0)
 
+GROUP_NAME = "loading_gameplay"
+HELICOPTER_PATH = "assets/models/helicopter/base_model.glb"
+
 
 class GameplayScene:
     """Геймплей: вертолёт, физика, логика, HUD."""
@@ -41,6 +45,8 @@ class GameplayScene:
         camera_controller,
         mapper: GameplayInputMapper,
         start_report: PhysicsReport,
+        asset_manager,
+        output: IOutputAdapter,
     ) -> None:
         self.state = state
         self.logic = logic
@@ -48,10 +54,11 @@ class GameplayScene:
         self.camera = camera_controller
         self.mapper = mapper
         self.last_report = start_report
+        self.asset_manager = asset_manager
+        self._output = output
 
     # --- жизненный цикл ---
     def enter(self) -> None:
-        # Сброс состояния игры при входе
         cfg = self.state.config
         self.state.helicopter = Helicopter(hp=cfg.max_hp, fuel=cfg.max_fuel)
         self.state.outcome = GameOutcome.IN_PROGRESS
@@ -63,6 +70,11 @@ class GameplayScene:
             velocity_3d=(0.0, 0.0, 0.0),
             rotation_3d=(0.0, 0.0, 0.0),
         )
+
+        # взять загруженную модель вертолёта и передать в вывод
+        mesh = self.asset_manager.get(GROUP_NAME, HELICOPTER_PATH)
+        if mesh is not None and hasattr(self._output, "set_helicopter_mesh"):
+            self._output.set_helicopter_mesh(mesh)
 
     def exit(self) -> None:
         pass
@@ -80,28 +92,21 @@ class GameplayScene:
 
     # --- отрисовка ---
     def render(self, output: IOutputAdapter, dt: float) -> None:
-        # 3D-сцена
         output.render_gameplay(self.state, self.last_report)
-
-        # HUD (2D поверх 3D)
         self._render_hud(output)
 
     def _render_hud(self, output: IOutputAdapter) -> None:
         h = self.state.helicopter
         cfg = self.state.config
 
-        # HP — горизонтальная полоса (убывает справа налево)
         hp_ratio = max(0.0, min(1.0, h.hp / cfg.max_hp))
         output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W, HP_BAR_H, (0.2, 0.2, 0.2, 1.0))
         output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W * hp_ratio, HP_BAR_H, COLOR_HP)
 
-        # Топливо — вертикальная полоса (убывает сверху вниз)
         fuel_ratio = max(0.0, min(1.0, h.fuel / cfg.max_fuel))
         output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H, (0.2, 0.2, 0.2, 1.0))
-        # Заполнение сверху вниз: высота уменьшается, верхняя граница опускается
         output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H * fuel_ratio, COLOR_FUEL)
 
-        # Текст
         x, y, z = self.last_report.position_3d
         vz = self.last_report.velocity_3d[2]
         lines = [

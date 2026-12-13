@@ -154,3 +154,12 @@ class BabylonOutput(IOutputAdapter):
     def _color_to_css(color) -> str:
         r, g, b, a = color
         return f"rgba({int(r*255)},{int(g*255)},{int(b*255)},{a})"
+
+    def set_helicopter_mesh(self, mesh) -> None:
+        """Заменить процедурную пирамиду на загруженную модель."""
+        if self.heli_mesh is not None:
+            self.heli_mesh.dispose()
+        self.heli_mesh = mesh
+        # при необходимости: масштаб/поворот
+        # self.heli_mesh.scaling = BABYLON.Vector3.new(1, 1, 1)
+        # self.heli_mesh.rotation.y = math.pi

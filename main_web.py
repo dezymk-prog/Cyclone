@@ -1,6 +1,7 @@
 from browser import window, document, aio
 import json
 
+from loaders.asset_manager import AssetManager
 from game.map.test_map import build_test_map
 from game.logic.game_config import GameConfig
 from game.logic.game_state import GameState, Helicopter
@@ -17,6 +18,7 @@ from game.logic.scenes.results_scene import ResultsScene
 from game.web.web_input_source import WebInputSource
 from game.web.babylon_physics import BabylonPhysics
 from game.web.babylon_output import BabylonOutput
+from game.web.babylon_asset_loader import BabylonAssetLoader
 from game.web.camera_controller import WebCameraController
 from game.contracts.physics_report import PhysicsReport
 
@@ -41,13 +43,24 @@ def show_error_on_overlay(message: str) -> None:
 
 
 async def load_scenario(url: str) -> dict:
-    from browser import aio
     req = await aio.get(url, format="text")
     return json.loads(req.data)
 
 
+def _build_assets(scene, assets_data: list[dict]) -> dict:
+    """Создать IAssetLoader для каждого ресурса из сценария."""
+    loaders = {}
+    for item in assets_data:
+        path = item["path"]
+        # пока только модели .glb; для других типов — другие загрузчики
+        loaders[path] = BabylonAssetLoader(
+            scene, "", "assets/models/helicopter/", "base_model.glb"
+        )
+    return loaders
+
+
 def _build_scenes(scenario, state, logic, physics, camera_controller,
-                  gameplay_mapper, last_report) -> dict:
+                  gameplay_mapper, last_report, asset_manager, output) -> dict:
     scenes = {}
     for name, data in scenario["scenes"].items():
         if name == "main_menu":
@@ -56,7 +69,10 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
                 title=data.get("title", "Меню"),
             )
         elif name == "loading_gameplay":
+            assets = _build_assets(output.scene, data.get("assets", []))
             scenes[name] = LoadingGameplayScene(
+                asset_manager=asset_manager,
+                assets=assets,
                 duration=data.get("duration", 1.5),
                 title=data.get("title", "Загрузка..."),
             )
@@ -65,6 +81,7 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
                 state=state, logic=logic, physics=physics,
                 camera_controller=camera_controller,
                 mapper=gameplay_mapper, start_report=last_report,
+                asset_manager=asset_manager, output=output,
             )
         elif name == "loading_results":
             scenes[name] = LoadingResultsScene(
@@ -109,7 +126,8 @@ def start(scenario: dict) -> None:
     physics = BabylonPhysics(world_map, config.landing_gear, start_pos=(0.0, 0.0, 6.0))
     output = BabylonOutput(scene, state, world_map)
     camera_controller = WebCameraController(scene, canvas)
-    window.camera_controller_camera = camera_controller.camera #debug
+
+    asset_manager = AssetManager()
 
     last_report = PhysicsReport(
         position_3d=(0.0, 0.0, 6.0),
@@ -119,9 +137,9 @@ def start(scenario: dict) -> None:
 
     scenes = _build_scenes(
         scenario, state, logic, physics, camera_controller,
-        gameplay_mapper, last_report,
+        gameplay_mapper, last_report, asset_manager, output,
     )
-    scene_manager = GameSceneManager(scenes, scenario)
+    scene_manager = GameSceneManager(scenes, scenario, asset_manager)
 
     def loop() -> None:
         dt = max(engine.getDeltaTime() / 1000.0, 1.0 / 120.0)

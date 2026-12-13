@@ -19,7 +19,13 @@
       "title": "Загрузка...",
       "duration": 1.5,
       "items": [],
-      "transitions": {"loading_done": "gameplay"}
+      "assets": [
+        {"path": "assets/models/helicopter/base_model.glb", "type": "model"}
+      ],
+      "transitions": {
+        "loading_done": "gameplay",
+        "loading_failed": "main_menu"
+      }
     },
     "gameplay": {
       "items": [

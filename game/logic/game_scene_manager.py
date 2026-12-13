@@ -6,9 +6,10 @@ from .scenario_version import adapt_scenario
 class GameSceneManager:
     """Арбитр: знает сцены и сценарий переходов, переключает сцены по событиям."""
 
-    def __init__(self, scenes: dict, scenario: dict) -> None:
+    def __init__(self, scenes: dict, scenario: dict, asset_manager) -> None:
         self.scenes = scenes
-        self.scenario = adapt_scenario(scenario)   # адаптация версии
+        self.scenario = adapt_scenario(scenario)
+        self.asset_manager = asset_manager
         self.current = self.scenario["initial"]
         self._validate()
         self.scenes[self.current].enter()
@@ -51,6 +52,8 @@ class GameSceneManager:
         self.scenes[self.current].render(output, dt)
 
     def _switch_to(self, scene: str) -> None:
-        self.scenes[self.current].exit()
+        prev = self.current
+        self.scenes[prev].exit()
         self.current = scene
         self.scenes[scene].enter()
+        self.asset_manager.flush(prev)
