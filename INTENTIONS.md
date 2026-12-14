@@ -10,165 +10,159 @@
 
 ## Управление и ввод
 
-- [x] **Сменить `LAND` с `Ctrl` на `KeyC`.**
-  Сделано. `Ctrl+W` больше не закрывает вкладку при посадке.
-
-- [ ] **Модуль с именами сцен и событий.**
-  Причина: сценарист должен знать допустимые имена (`"main_menu"`,
-  `"play_selected"`, ...), чтобы не ошибаться. Модуль с константами
-  и docstring для сценариста.
-  Где: `game/logic/scene_names.py`, `game/logic/event_names.py`.
-
 - [ ] **Pointer lock для мыши (3D).**
-  Причина: мышь должна задавать `target_yaw` в геймплее, а не упираться в край экрана.
-  Где: `WebInputSource`, `GameplayInputMapper`, `PhysicsIntent.target_vertical_speed` (аналогично для `target_yaw`).
-  Детали: игрок задаёт целевой курс, вертолёт плавно доворачивается с ограниченной угловой скоростью (константа игры).
+  Причина: мышь должна задавать `target_yaw` в геймплее.
+  Где: `WebInputSource`, `GameplayInputMapper`, `PhysicsIntent` (`target_yaw`).
 
 - [ ] **Мышь/тач как `target_yaw` в 3D.**
-  Причина: сейчас мышь даёт оси `x`/`y`, но не используется в `GameplayInputMapper` для `yaw`.
-  Где: `default_game_input_config()` (привязки `YAW_LEFT`/`YAW_RIGHT` к `mouse_axis`), `PhysicsIntent` (поле `target_yaw`).
+  Причина: сейчас мышь даёт оси `x`/`y`, но не используется для `yaw`.
+  Где: `default_game_input_config()` (`YAW_LEFT`/`YAW_RIGHT` к `mouse_axis`),
+  `PhysicsIntent` (`target_yaw`).
 
 - [ ] **Мультитач.**
-  Причина: сейчас только `touch_0`. Позже — несколько касаний.
+  Причина: сейчас только `touch_0`.
   Где: `WebInputSource`, `InputStateBuilder`.
 
 - [ ] **Геймпад.**
-  Причина: `gamepad_button_0`/`gamepad_axis_N` в `InputConfig`, но `WebInputSource` не читает геймпад.
+  Причина: `gamepad_button_0`/`gamepad_axis_N` в `InputConfig`, но
+  `WebInputSource` не читает геймпад.
   Где: `WebInputSource` (`navigator.getGamepads()`), `default_game_input_config()`.
 
-- [ ] **Экран настроек (`SettingsScene`).**
-  Причина: переназначение игровых клавиш, сохранение в `localStorage`.
-  Где: `game/logic/scenes/settings_scene.py`, `InputConfig`, `default_game_input_config()`.
+- [ ] **Управление с сенсорного экрана (тачскрин).**
+  Причина: для геймплея нужны виртуальные джойстики/кнопки или жесты.
+  Где: `WebInputSource` (тач), `InputConfig`, `BabylonOutput` (отрисовка),
+  `InputStateBuilder`.
 
-- [ ] **Валидация файла сценария (схема).**
-  Причина: `GameSceneManager._validate` проверяет переходы, но не структуру (обязательные поля, `version`, `items`, события из `items` в `transitions`, `assets`).
-  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
+- [ ] **Экран настроек (`SettingsScene`).**
+  Причина: переназначение игровых клавиш, `localStorage`.
+  Где: `game/logic/scenes/settings_scene.py`, `InputConfig`.
+
+- [ ] **Модуль с именами сцен и событий.**
+  Причина: сценарист должен знать допустимые имена.
+  Где: `game/logic/scene_names.py`, `game/logic/event_names.py`.
 
 ---
 
 ## HUD и вывод
 
-- [x] **Вернуться на Babylon GUI для HUD/меню.**
-  Сделано. `Ctrl+A` больше не выделяет текст.
-
 - [ ] **`draw_text` — убрать хак с `x == 0.5`.**
-  Причина: сейчас `draw_text` решает выравнивание по `x == 0.5` (центр) или иначе (левый край). Это хрупко: текст с `x != 0.5`, который должен быть центрирован, сломается.
-  Где: `IOutputAdapter.draw_text` (добавить `align`), `BabylonOutput.draw_text`, `GameplayScene._render_hud`, `MainMenuScene.render`, `ResultsScene.render`.
+  Причина: сейчас выравнивание по `x == 0.5` (центр) или иначе (левый край).
+  Где: `IOutputAdapter.draw_text` (добавить `align`), `BabylonOutput.draw_text`.
 
 - [ ] **`draw_rect` — прижатие к правому краю.**
-  Причина: `FUEL_BAR_X = 0.95`, полоса начинается в `0.95 * width`, правый край в `0.97 * width`. Если нужно прижать к правому краю (`1.0`), нужен `alignment = RIGHT` или `left = (1 - w) * width`.
+  Причина: `FUEL_BAR_X = 0.95`, правый край в `0.97 * width`.
   Где: `BabylonOutput.draw_rect`, `GameplayScene._render_hud`.
 
 - [ ] **Графический HUD на Canvas.**
-  Причина: временное решение — Babylon GUI (текст/полоски). Позже — Canvas или Babylon GUI с анимацией.
+  Причина: временное решение — Babylon GUI (текст/полоски).
   Где: `GameplayScene._render_hud`, `BabylonOutput`.
 
 - [ ] **HUD: полоска вертикальной скорости.**
-  Причина: в концепте — полоска `vz`, растущая от высоты. Сейчас — только текст.
+  Причина: в концепте — полоска `vz`.
   Где: `GameplayScene._render_hud`.
 
 - [ ] **HUD: компас, карта, индикатор слотов.**
-  Причина: в концепте — компас, неподвижная карта, слоты.
+  Причина: в концепте — компас, карта, слоты.
   Где: `GameplayScene._render_hud`, возможно `MapScene`.
 
 - [ ] **Panda3D-вывод (`PandaOutput`).**
-  Причина: `IOutputAdapter` готов, но `PandaOutput` не реализован.
+  Причина: `IOutputAdapter` готов, `PandaOutput` не реализован.
   Где: `game/panda/panda_output.py`.
 
 ---
 
 ## Геймплей и механики
 
-- [ ] **Загрузка модели вертолёта из Blender (`.glb`).**
-  Причина: заменить процедурную пирамиду на реальную модель. Пробная загрузка сработала (через `window.loadModel`), но откатили. Нужно перенести в `LoadingGameplayScene` (или временно оставить в `main_web.py`).
-  Где: экспорт из Blender (`+Y Up`, `.glb`), `babylonjs.loaders.min.js` в `index.html`, `BabylonAssetLoader` для `.glb`, `BabylonOutput.set_helicopter_mesh(mesh)`.
-  Детали: `window.loadModel(objName, rootUrl, fileName)` в `index.html`; `SceneLoader.ImportMeshAsync(objName, rootUrl, fileName, scene)`.
-
-- [ ] **`LoadingGameplayScene` с реальной загрузкой.**
-  Причина: сейчас заглушка (фиктивный прогресс). Заменить на `AssetManager`.
-  Где: `LoadingGameplayScene`, `AssetManager`, `main_web.py`.
-
-- [ ] **`loading_failed` в сценарии.**
-  Причина: при ошибке загрузки возврат в `main_menu`, а не в `gameplay`.
-  Где: `main_scenario.json` (`transitions` для `loading_gameplay`: `"loading_failed": "main_menu"`).
-
 - [ ] **Параметры геймплея в сценарий.**
   Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
-  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`, `main_scenario.json`.
+  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
+  `main_scenario.json` (структура `config`).
+
+- [ ] **`assets` — разбор `path` в `BabylonAssetLoader`.**
+  Причина: `_build_assets` — костыль с `root_url`/`file_name`.
+  Где: `main_web.py` (`_build_assets`), `BabylonAssetLoader`.
+
+- [ ] **`loading_failed` — сообщение игроку.**
+  Причина: переход в `main_menu` есть, но сообщения нет.
+  Где: `LoadingGameplayScene`, `main_web.py` (оверлей «Повторить»).
+
+- [ ] **`items` у `gameplay` — пауза (Esc).**
+  Причина: `items` и `transitions` есть в сценарии, но не используются.
+  Где: `GameplayScene` (Esc → меню), `InputConfig` (`Intent.PAUSE`).
+
+- [ ] **`results.items` — перевод на `items`.**
+  Причина: `ResultsScene` использует `_hit_button`/`MENU_SELECT`.
+  Где: `ResultsScene`.
 
 - [ ] **Груз и лебёдка.**
   Причина: центральная механика концепта.
-  Где: `GameState` (`Equipment`), `GameLogic` (`WINCH_LOWER`/`WINCH_RAISE`, `cargo_attach_request`), `BabylonPhysics` (груз как тело, constraint, `CargoWorldContact`, `HelicopterCargoContact`), `BabylonOutput` (визуализация груза и троса).
+  Где: `GameState` (`Equipment`), `GameLogic`, `BabylonPhysics`, `BabylonOutput`.
 
 - [ ] **Учёные и погрузка/выгрузка.**
   Причина: вторая половина механики.
-  Где: `GameState` (`Scientist`), `GameLogic` (посадка → `BOARDING` → `ON_BOARD`, выгрузка → `DELIVERED`), `BabylonOutput` (визуализация).
+  Где: `GameState` (`Scientist`), `GameLogic`, `BabylonOutput`.
 
 - [ ] **Зоны ветра и шторм.**
-  Причина: в концепте — зоны усиления ветра, нарастающая сложность.
-  Где: `WorldMap` (`WindZone`), `GameLogic` (HP в зоне, `control_disturbed`), `BabylonOutput` (карта).
+  Причина: в концепте — зоны усиления ветра.
+  Где: `WorldMap` (`WindZone`), `GameLogic`, `BabylonOutput`.
 
 - [ ] **Здание эвакуации и зона выгрузки.**
-  Причина: в концепте — доставка груза засчитывается в здании.
-  Где: `WorldMap` (`EvacuationBuildingData`), `GameLogic` (проверка «внутри полигона»), `BabylonOutput`.
+  Причина: доставка груза засчитывается в здании.
+  Где: `WorldMap`, `GameLogic`, `BabylonOutput`.
 
 - [ ] **Заправка и ремонт на площадках.**
-  Причина: в концепте — заправка/ремонт на материке и архипелаге.
-  Где: `GameLogic` (посадка → заправка/ремонт), `GameConfig` (скорости).
+  Причина: в концепте — заправка/ремонт.
+  Где: `GameLogic`, `GameConfig`.
 
 - [ ] **Победа/поражение: полные условия.**
-  Причина: сейчас только `CRASHED`/`OUT_OF_FUEL`/`STORM_PEAK_REACHED`. Нужна `VICTORY` (все доставлены).
-  Где: `GameLogic` (проверка всех `DELIVERED`), `GameState`.
+  Причина: сейчас только `CRASHED`/`OUT_OF_FUEL`/`STORM_PEAK_REACHED`.
+  Где: `GameLogic`, `GameState`.
 
 - [ ] **Сброс `scientists`/`equipment` в `GameplayScene.enter()`.**
-  Причина: сейчас сбрасывается только вертолёт/HP/топливо. Когда появятся учёные — сбрасывать их состояния.
+  Причина: сейчас сбрасывается только вертолёт.
   Где: `GameplayScene.enter()`.
 
 - [ ] **`camera_controller.reset()`.**
-  Причина: нестабильный «чёрный экран» после «Выход → Играть». Возможно, камера не сбрасывается.
+  Причина: нестабильный «чёрный экран» после «Выход → Играть».
   Где: `WebCameraController.reset()`, `GameplayScene.enter()`.
-
-- [ ] **Пауза в геймплее (Esc).**
-  Причина: в сценарии у `gameplay` есть `items` (`Продолжить`, `Настройки`, `В меню`), но Esc не обрабатывается.
-  Где: `GameplayScene` (Esc → показать меню), `InputConfig` (`Intent.PAUSE`).
 
 ---
 
 ## Архитектура и инфраструктура
 
+- [ ] **Валидация/логирование полей сценария.**
+  Причина: лишние/отсутствующие поля — логировать, не стопая игру.
+  Где: `_build_scenes` / `ScenarioValidator`.
+
+- [ ] **`VersionAdapter` — реализация.**
+  Причина: пока заглушка, одна версия.
+  Где: `game/logic/scenario_version.py`.
+
 - [ ] **`PandaInputSource` и `PandaPhysics`.**
-  Причина: `panda/` — заглушки. Нужно реализовать, чтобы проверить, что логика не зависит от веба.
+  Причина: `panda/` — заглушки.
   Где: `game/panda/panda_input_source.py`, `game/panda/panda_physics.py`.
 
 - [ ] **`README.md` — описание проекта.**
-  Причина: сейчас пустой/минимальный. Нужно описать структуру, запуск, сценарий.
+  Причина: пустой/минимальный.
   Где: `README.md`.
 
 - [ ] **Тесты логики без движка.**
-  Причина: `GameLogic`, `WorldMap`, `InputStateBuilder` — чистый Python. Можно тестировать без браузера.
-  Где: `tests/` (pytest или unittest).
+  Причина: `GameLogic`, `WorldMap`, `InputStateBuilder` — чистый Python.
+  Где: `tests/`.
 
 - [ ] **Сохранение/загрузка.**
-  Причина: прогресс игрока, настройки. Позже.
+  Причина: прогресс игрока, настройки.
   Где: `localStorage` (веб), файл (Panda3D).
 
-- [ ] **`AssetManager` и `IAssetLoader`.**
-  Причина: логика обсуждена (сценарий — «что» грузить, `AssetManager` — «как»), но код не написан.
-  Где: `game/logic/asset_manager.py`, `game/logic/i_asset_loader.py`, `game/web/babylon_asset_loader.py`, `game/panda/panda_asset_loader.py`.
-
-- [ ] **Валидация сценария (схема).**
-  Причина: `_build_scenes`/`AssetManager` ловят часть ошибок, но нет полной схемы (обязательные поля, `version`, `items`, `assets`, события).
-  Где: `game/logic/scenario_validator.py` или `scenario_version.py`.
-
-- [ ] **Логирование ошибок сценариста.**
-  Причина: сценарист должен видеть ошибки (неизвестная сцена, ресурс, событие). Сейчас — `print` в консоль.
-  Где: единый логгер (`console.error` в вебе, файл в Panda3D).
+- [ ] **`AssetManager` — логирование.**
+  Причина: `logger` передан, но `AssetManager` пока не логирует `FAILED`/`retry`.
+  Где: `loaders/asset_manager.py`.
 
 ---
 
 ## Мелочи
 
-- [ ] **Убрать отладочные `print`** (`main_menu_scene.py`, `web_input_source.py`) — или обернуть в `if DEBUG:`.
+- [ ] **`world_map.py`:** дубликат `water_level_at` — убрать.
+- [ ] **`show_error_on_overlay`:** экранировать HTML в сообщении.
 - [ ] **`_hit_test` в `MainMenuScene`:** добавить `px` (сейчас только `py`).
-- [ ] **`show_error_on_overlay`:** экранировать HTML в сообщении об ошибке.
-- [ ] **`world_map.py`:** дубликат `water_level_at` (определён дважды) — убрать.
+- [ ] **Убрать отладочные `print`** (если остались) — заменить на `logger.uplog`.
