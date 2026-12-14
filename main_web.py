@@ -1,5 +1,7 @@
 from browser import window, document, aio
 import json
+from uplog.log_level import LogLevel
+from game.web.web_logger import WebLogger
 
 from loaders.asset_manager import AssetManager
 from game.map.test_map import build_test_map
@@ -155,6 +157,8 @@ def start(scenario: dict) -> None:
 
 
 async def main() -> None:
+    logger = WebLogger(min_level=LogLevel.DEBUG)
+    logger.uplog(LogLevel.INFO, "Starting")
     try:
         scenario = await load_scenario(SCENARIO_URL)
         hide_loading_overlay()
