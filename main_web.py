@@ -26,7 +26,8 @@ from game.contracts.physics_report import PhysicsReport
 
 
 BABYLON = window.BABYLON
-SCENARIO_URL = "assets/scenario/main_scenario.json"
+# SCENARIO_URL = "assets/scenario/main_scenario.json"
+SCENARIO_URL = "assets/scenario/debug_scenario.json"
 
 
 def hide_loading_overlay() -> None:

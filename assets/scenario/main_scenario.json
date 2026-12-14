@@ -1,56 +1,6 @@
 {
   "version": "0.1",
   "initial": "main_menu",
-  "scenes": {
-    "main_menu": {
-      "title": "Эвакуация",
-      "items": [
-        {"label": "Играть", "event": "play_selected"},
-        {"label": "Настройки", "event": "settings_selected"},
-        {"label": "Выход", "event": "quit_selected"}
-      ],
-      "transitions": {
-        "play_selected": "loading_gameplay",
-        "settings_selected": "main_menu",
-        "quit_selected": "main_menu"
-      }
-    },
-    "loading_gameplay": {
-      "title": "Загрузка...",
-      "duration": 1.5,
-      "items": [],
-      "assets": [
-        {"path": "assets/models/helicopter/base_model.glb", "type": "model"}
-      ],
-      "transitions": {
-        "loading_done": "gameplay",
-        "loading_failed": "main_menu"
-      }
-    },
-    "gameplay": {
-      "items": [
-        {"label": "Продолжить", "event": "resume"},
-        {"label": "Настройки", "event": "settings"},
-        {"label": "В меню", "event": "quit_to_menu"}
-      ],
-      "transitions": {
-        "game_finished": "loading_results",
-        "resume": "gameplay",
-        "settings": "main_menu",
-        "quit_to_menu": "main_menu"
-      }
-    },
-    "loading_results": {
-      "title": "Обработка...",
-      "duration": 0.8,
-      "items": [],
-      "transitions": {"loading_done": "results"}
-    },
-    "results": {
-      "items": [
-        {"label": "В меню", "event": "continue_selected"}
-      ],
-      "transitions": {"continue_selected": "main_menu"}
-    }
-  }
+  "scenes": {},
+  "_comment": "Игровой сценарий (в проработке). Пока пустой. Отладочный — debug_scenario.json."
 }
