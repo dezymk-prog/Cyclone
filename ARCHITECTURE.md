@@ -33,7 +33,7 @@
 
 - **Интерпретация `Intent` — сцена (код), не сценарий.**
   - `MainMenuScene`: `MENU_SELECT` → событие из `items[selected]["event"]`.
-  - `ResultsScene`: `MENU_SELECT` → `"continue_selected"`.
+  - `ResultsScene`: `MENU_SELECT` → `TRANSITION_CONTINUE_SELECTED`.
   - `GameplayScene`: `FORWARD` → движение, `INTERACT` → действие.
   - Сценарий говорит только переходы.
 
@@ -58,8 +58,15 @@ project/
 │ ├── images/
 │ ├── models/
 │ └── scenario/
-│ └── main_scenario.json
+│ ├── main_scenario.json
+│ └── debug_scenario.json
 ├── scripts/
+├── scenario/ # объект «Сценарий» (вне game/)
+│ ├── init.py
+│ ├── scenario.py # Scenario: async load, версионность, валидация, данные
+│ ├── scenario_version.py # версионность (SUPPORTED_VERSION, адаптеры)
+│ ├── scenes.py # имена сцен (константы) — контракт
+│ └── transitions.py # имена переходов (константы) — контракт
 ├── loaders/ # самодостаточная директория (вне game/)
 │ ├── asset_manager.py
 │ ├── i_asset_loader.py
@@ -88,7 +95,6 @@ project/
 │ ├── game_logic.py
 │ ├── game_scene_manager.py
 │ ├── game_state.py
-│ ├── scenario_version.py
 │ └── scenes/
 │ ├── gameplay_scene.py
 │ ├── loading_gameplay_scene.py
@@ -112,7 +118,7 @@ project/
 └── panda_logger.py
 
 
-- **`/loaders/`** и **`/uplog/`** — самодостаточные, вне `game/`.
+- **`/scenario/`**, **`/loaders/`**, **`/uplog/`** — самодостаточные, вне `game/`.
 - **`game/contracts/`** — контракты между слоями.
 - **`game/input/`**, **`game/output/`** — механизмы ввода/вывода.
 - **`game/logic/`** — правила, состояние, сцены.
@@ -122,10 +128,10 @@ project/
 
 ## 3. Ввод
 
-- **Три уровня:** физический ввод → `Intent` → событие.
+- **Три уровня:** физический ввод → `Intent` → переход (строка).
   - Физический ввод: `KeyW`, `mouse_button_0`, `touch_0`.
   - `Intent`: `FORWARD`, `MENU_UP`, `POINTER_CLICK`.
-  - Событие: `"play_selected"`, `"game_finished"`.
+  - Переход: `TRANSITION_*` (`"play_selected"`, `"game_finished"`).
 
 - **`InputConfig` превращает физический ввод в `Intent`.**
   - Один `Intent` может иметь несколько привязок.
@@ -146,12 +152,14 @@ project/
 ## 4. Сцены
 
 - **Сцена** — то, что игрок видит сейчас.
-  - Получает `InputState`, обрабатывает по-своему, возвращает событие
-    (строку) или `None`, рисует через `IOutputAdapter`.
+  - Получает `InputState`, обрабатывает по-своему, возвращает переход
+    (строку `TRANSITION_*`) или `None`, рисует через `IOutputAdapter`.
   - Не знает про другие сцены и переходы.
+  - Все сцены используют константы `TRANSITION_*`/`SCENE_*` (не строки).
 
 - **`GameSceneManager`** — арбитр.
-  - Знает сцены и сценарий, переключает по событию.
+  - Знает сцены и `Scenario`, переключает по переходу.
+  - При неизвестном переходе — `_switch_to(SCENE_ERROR)` (отладочная сцена).
   - Вызывает `asset_manager.flush(prev)` **после** `enter()` новой сцены.
   - Не знает, «что происходит» внутри сцены.
 
@@ -217,7 +225,7 @@ project/
 
 ---
 
-## 8. Версионность
+## 8. Версионность (`/scenario/scenario_version.py`)
 
 - **Версионность — только для сценария.** Ввод не версионируется.
 - **`version` — строка `"Release.Minor"`** (`"0.1"`, `"0.12"`).
@@ -228,30 +236,44 @@ project/
   - Если **не в списке** — «Обновите игру».
 - **`VersionAdapter`** — отдельный объект (пока заглушка).
 - **Адаптеры пишут программисты.**
-- **Ошибка сценариста — не ошибка игры.** Игра сообщает (лог, оверлей).
+- **Версионность — внутри `Scenario.load()`** (часть загрузки сценария).
 
 ---
 
-## 9. Сценарий (формат, текущая версия 0.1)
+## 9. Сценарий (`/scenario/`, версия 0.1)
 
-- **`version`** — `"0.1"`.
-- **`initial`** — имя начальной сцены.
-- **`scenes`** — словарь `имя → данные сцены`.
-- **У сцены:** `title`, `items` (`[{label, event}]`), `assets`
-  (`[{path, type}]`), `duration`, `transitions` (`event → next_scene`),
-  `_comment` (для человека).
-- **`_comment`** — на любом уровне, игра игнорирует.
-- **Текущий `main_scenario.json`** — тестовая база, подлежит проработке.
-  Неиспользуемые/непонятные места помечены `_comment`.
+- **`Scenario`** — один на игру. Создаётся в `main_web.py`.
+  - `async load(url)` — загрузить JSON, проверить версию, адаптировать,
+    **валидировать** (словари, переходы, `items`, `assets`, `_comment`),
+    **логировать** ошибки (не стопать).
+  - Данные: `initial`, `scenes`, `transitions(scene)`, `is_valid()`.
+  - **Не знает** про `GameSceneManager`, `AssetManager`, сцены (классы).
+- **`scenes.py`** — имена сцен (строковые константы) — контракт.
+- **`transitions.py`** — имена переходов (строковые константы) — контракт.
+- **`scenario_version.py`** — версионность.
+- **Формат JSON:**
+  - `version` — `"0.1"`.
+  - `initial` — имя начальной сцены.
+  - `scenes` — словарь `имя → данные сцены`.
+  - У сцены: `title`, `items` (`[{label, event}]`), `assets`
+    (`[{path, type}]`), `duration`, `transitions` (`event → next_scene`),
+    `_comment` (для человека).
+  - **`_comment`** — на любом уровне, игра игнорирует.
+- **`main_scenario.json`** — игровой (в проработке, пустой).
+- **`debug_scenario.json`** — отладочный (текущая база).
 
 ---
 
 ## 10. Открытые вопросы (в разработке)
 
-- **Валидация/логирование полей** (лишние/отсутствующие, не стопая игру).
+- **Валидация/логирование полей** (лишние/отсутствующие, не стопая игру) —
+  частично в `Scenario._validate`.
 - **Параметры геймплея в сценарий** (структура `config`).
 - **`assets`** — разбор `path` в `BabylonAssetLoader` (сейчас костыль).
 - **`loading_failed`** — сообщение игроку (оверлей, «Повторить»).
 - **`items` у `gameplay`** — пауза (Esc).
 - **`results.items`** — перевод на `items`.
 - **`VersionAdapter`** — реализация (список версий, адаптеры).
+- **`active` у пункта меню** — не в сценарии (игра знает).
+- **Сцены `continue_game`, `settings`, `quit`, `error_scene`** — в сценарии
+  и коде (заглушки).

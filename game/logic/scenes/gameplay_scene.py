@@ -1,4 +1,5 @@
 from loaders.asset_status import AssetStatus
+from scenario.transitions import TRANSITION_GAME_FINISHED
 from ..game_state import GameState, GameOutcome, Helicopter
 from ..game_logic import GameLogic
 from ...contracts.physics_report import PhysicsReport
@@ -7,8 +8,6 @@ from ...contracts.intent import Intent
 from ...output.i_output_adapter import IOutputAdapter
 from ...input.gameplay_input_mapper import GameplayInputMapper
 
-
-EVENT_GAME_FINISHED = "game_finished"
 
 # --- HUD: пропорции (нормализованные координаты 0..1, y=0 — верх) ---
 HP_BAR_X = 0.05
@@ -71,7 +70,6 @@ class GameplayScene:
             rotation_3d=(0.0, 0.0, 0.0),
         )
 
-        # взять загруженную модель вертолёта и передать в вывод
         mesh = self.asset_manager.get(GROUP_NAME, HELICOPTER_PATH)
         if mesh is not None and hasattr(self._output, "set_helicopter_mesh"):
             self._output.set_helicopter_mesh(mesh)
@@ -87,7 +85,7 @@ class GameplayScene:
         self.camera.update(self.last_report, frame.look_around)
 
         if self.logic.state.outcome != GameOutcome.IN_PROGRESS:
-            return EVENT_GAME_FINISHED
+            return TRANSITION_GAME_FINISHED
         return None
 
     # --- отрисовка ---

@@ -1,7 +1,12 @@
 from browser import window, document, aio
-import json
 from uplog.log_level import LogLevel
 from game.web.web_logger import WebLogger
+from scenario.scenario import Scenario
+from scenario.scenes import (
+    SCENE_MAIN_MENU, SCENE_CONTINUE_GAME, SCENE_SETTINGS, SCENE_QUIT,
+    SCENE_LOADING_GAMEPLAY, SCENE_GAMEPLAY,
+    SCENE_LOADING_RESULTS, SCENE_RESULTS, SCENE_ERROR,
+)
 
 from loaders.asset_manager import AssetManager
 from game.map.test_map import build_test_map
@@ -26,7 +31,6 @@ from game.contracts.physics_report import PhysicsReport
 
 
 BABYLON = window.BABYLON
-# SCENARIO_URL = "assets/scenario/main_scenario.json"
 SCENARIO_URL = "assets/scenario/debug_scenario.json"
 
 
@@ -45,17 +49,10 @@ def show_error_on_overlay(message: str) -> None:
         )
 
 
-async def load_scenario(url: str) -> dict:
-    req = await aio.get(url, format="text")
-    return json.loads(req.data)
-
-
 def _build_assets(scene, assets_data: list[dict]) -> dict:
-    """Создать IAssetLoader для каждого ресурса из сценария."""
     loaders = {}
     for item in assets_data:
         path = item["path"]
-        # пока только модели .glb; для других типов — другие загрузчики
         loaders[path] = BabylonAssetLoader(
             scene, "", "assets/models/helicopter/", "base_model.glb"
         )
@@ -65,13 +62,13 @@ def _build_assets(scene, assets_data: list[dict]) -> dict:
 def _build_scenes(scenario, state, logic, physics, camera_controller,
                   gameplay_mapper, last_report, asset_manager, output) -> dict:
     scenes = {}
-    for name, data in scenario["scenes"].items():
-        if name == "main_menu":
+    for name, data in scenario.scenes.items():
+        if name == SCENE_MAIN_MENU:
             scenes[name] = MainMenuScene(
                 items=data.get("items", []),
                 title=data.get("title", "Меню"),
             )
-        elif name == "loading_gameplay":
+        elif name == SCENE_LOADING_GAMEPLAY:
             assets = _build_assets(output.scene, data.get("assets", []))
             scenes[name] = LoadingGameplayScene(
                 asset_manager=asset_manager,
@@ -79,26 +76,31 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
                 duration=data.get("duration", 1.5),
                 title=data.get("title", "Загрузка..."),
             )
-        elif name == "gameplay":
+        elif name == SCENE_GAMEPLAY:
             scenes[name] = GameplayScene(
                 state=state, logic=logic, physics=physics,
                 camera_controller=camera_controller,
                 mapper=gameplay_mapper, start_report=last_report,
                 asset_manager=asset_manager, output=output,
             )
-        elif name == "loading_results":
+        elif name == SCENE_LOADING_RESULTS:
             scenes[name] = LoadingResultsScene(
                 duration=data.get("duration", 0.8),
                 title=data.get("title", "Обработка..."),
             )
-        elif name == "results":
+        elif name == SCENE_RESULTS:
             scenes[name] = ResultsScene(state)
+        elif name == SCENE_ERROR:
+            scenes[name] = MainMenuScene(
+                items=[{"label": "В главное меню", "event": "back_selected"}],
+                title=data.get("title", "Ошибка сценария"),
+            )
         else:
             raise ValueError(f"unknown scene name: {name}")
     return scenes
 
 
-def start(scenario: dict) -> None:
+def start(scenario, logger) -> None:
     canvas = document["renderCanvas"]
     canvas.focus()
     canvas.bind("click", lambda ev: canvas.focus())
@@ -142,7 +144,7 @@ def start(scenario: dict) -> None:
         scenario, state, logic, physics, camera_controller,
         gameplay_mapper, last_report, asset_manager, output,
     )
-    scene_manager = GameSceneManager(scenes, scenario, asset_manager)
+    scene_manager = GameSceneManager(scenes, scenario, asset_manager, logger)
 
     def loop() -> None:
         dt = max(engine.getDeltaTime() / 1000.0, 1.0 / 120.0)
@@ -160,15 +162,16 @@ def start(scenario: dict) -> None:
 async def main() -> None:
     logger = WebLogger(min_level=LogLevel.DEBUG)
     logger.uplog(LogLevel.INFO, "Starting")
+    scenario = Scenario(logger)
     try:
-        scenario = await load_scenario(SCENARIO_URL)
+        await scenario.load(SCENARIO_URL)
         hide_loading_overlay()
-        start(scenario)
+        start(scenario, logger)
     except ValueError as e:
-        print("scenario version error:", e)
+        logger.uplog(LogLevel.ERROR, f"scenario version error: {e}")
         show_error_on_overlay(f"Ошибка сценария: {e}")
     except Exception as e:
-        print("scenario load error:", e)
+        logger.uplog(LogLevel.ERROR, f"scenario load error: {e}")
         show_error_on_overlay(f"Ошибка загрузки: {e}")
 
 

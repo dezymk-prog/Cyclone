@@ -1,3 +1,4 @@
+from scenario.transitions import TRANSITION_LOADING_DONE
 from ...output.i_output_adapter import IOutputAdapter
 
 
@@ -12,8 +13,6 @@ BAR_H = 0.03
 
 COLOR_TITLE = (1.0, 1.0, 1.0, 1.0)
 COLOR_BAR = (0.3, 0.6, 0.9, 1.0)
-
-EVENT_LOADING_DONE = "loading_done"
 
 
 class LoadingResultsScene:
@@ -35,7 +34,7 @@ class LoadingResultsScene:
     def update(self, input_state, dt: float) -> str | None:
         self._elapsed += dt
         if self._elapsed >= self.duration:
-            return EVENT_LOADING_DONE
+            return TRANSITION_LOADING_DONE
         return None
 
     # --- отрисовка ---

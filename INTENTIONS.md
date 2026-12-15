@@ -37,9 +37,10 @@
   Причина: переназначение игровых клавиш, `localStorage`.
   Где: `game/logic/scenes/settings_scene.py`, `InputConfig`.
 
-- [ ] **Модуль с именами сцен и событий.**
-  Причина: сценарист должен знать допустимые имена.
-  Где: `game/logic/scene_names.py`, `game/logic/event_names.py`.
+- [ ] **Активность пункта меню (не в сценарии).**
+  Причина: «Продолжить игру» неактивен, если нет сохранения. `active` — в коде,
+  не в JSON.
+  Где: `MainMenuScene` (чтение `active`), сохранение/состояние.
 
 ---
 
@@ -71,12 +72,21 @@
 
 ---
 
-## Геймплей и механики
+## Сценарий и сцены
 
-- [ ] **Параметры геймплея в сценарий.**
-  Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
-  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
-  `main_scenario.json` (структура `config`).
+- [ ] **Сцены `continue_game`, `settings`, `quit`, `error_scene` — заглушки.**
+  Причина: сценарий должен их содержать (обязательные сцены), код — реализации.
+  Где: `game/logic/scenes/continue_game_scene.py`, `settings_scene.py`,
+  `quit_scene.py`, `error_scene.py`; `_build_scenes`; `main_scenario.json`.
+
+- [ ] **`unknown transition` → `SCENE_ERROR`.**
+  Причина: при неизвестном переходе — отладочная сцена «Ошибка сценария»,
+  а не «остаться».
+  Где: `GameSceneManager.update` (уже есть `SCENE_ERROR`), `error_scene`.
+
+- [ ] **Валидация/логирование полей сценария.**
+  Причина: лишние/отсутствующие поля — логировать, не стопая игру.
+  Где: `Scenario._validate` (частично есть), `_build_scenes`.
 
 - [ ] **`assets` — разбор `path` в `BabylonAssetLoader`.**
   Причина: `_build_assets` — костыль с `root_url`/`file_name`.
@@ -93,6 +103,24 @@
 - [ ] **`results.items` — перевод на `items`.**
   Причина: `ResultsScene` использует `_hit_button`/`MENU_SELECT`.
   Где: `ResultsScene`.
+
+- [ ] **`VersionAdapter` — реализация.**
+  Причина: пока заглушка, одна версия.
+  Где: `scenario/scenario_version.py`.
+
+- [ ] **`Scenario` — универсальность (Panda3D).**
+  Причина: `Scenario.load` использует `aio` (веб). Для Panda3D — отдельный
+  `Scenario` или абстрактная загрузка.
+  Где: `scenario/scenario.py`.
+
+---
+
+## Геймплей и механики
+
+- [ ] **Параметры геймплея в сценарий.**
+  Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
+  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
+  `main_scenario.json` (структура `config`).
 
 - [ ] **Груз и лебёдка.**
   Причина: центральная механика концепта.
@@ -129,14 +157,6 @@
 ---
 
 ## Архитектура и инфраструктура
-
-- [ ] **Валидация/логирование полей сценария.**
-  Причина: лишние/отсутствующие поля — логировать, не стопая игру.
-  Где: `_build_scenes` / `ScenarioValidator`.
-
-- [ ] **`VersionAdapter` — реализация.**
-  Причина: пока заглушка, одна версия.
-  Где: `game/logic/scenario_version.py`.
 
 - [ ] **`PandaInputSource` и `PandaPhysics`.**
   Причина: `panda/` — заглушки.

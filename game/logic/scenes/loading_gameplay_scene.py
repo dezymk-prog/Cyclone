@@ -1,8 +1,11 @@
 from loaders.asset_status import AssetStatus
+from scenario.transitions import (
+    TRANSITION_LOADING_DONE,
+    TRANSITION_LOADING_FAILED,
+)
 from ...output.i_output_adapter import IOutputAdapter
 
 
-# --- Пропорции (нормализованные координаты 0..1, y=0 — верх) ---
 TITLE_X = 0.5
 TITLE_Y = 0.40
 TITLE_SIZE = 0.06
@@ -14,9 +17,6 @@ BAR_H = 0.03
 
 COLOR_TITLE = (1.0, 1.0, 1.0, 1.0)
 COLOR_BAR = (0.3, 0.8, 0.3, 1.0)
-
-EVENT_LOADING_DONE = "loading_done"
-EVENT_LOADING_FAILED = "loading_failed"
 
 GROUP_NAME = "loading_gameplay"
 
@@ -32,7 +32,7 @@ class LoadingGameplayScene:
         title: str = "Загрузка...",
     ) -> None:
         self.asset_manager = asset_manager
-        self.assets = assets   # dict[path, IAssetLoader] (созданы в _build_scenes)
+        self.assets = assets
         self.duration = duration
         self.title = title
         self._elapsed = 0.0
@@ -44,7 +44,6 @@ class LoadingGameplayScene:
         self.asset_manager.start()
 
     def exit(self) -> None:
-        # ресурсы освобождает GameSceneManager через flush(GROUP_NAME)
         pass
 
     # --- обновление ---
@@ -54,10 +53,10 @@ class LoadingGameplayScene:
         st = self.asset_manager.status()
 
         if st == AssetStatus.FAILED:
-            return EVENT_LOADING_FAILED
+            return TRANSITION_LOADING_FAILED
 
         if st == AssetStatus.DONE and self._elapsed >= self.duration:
-            return EVENT_LOADING_DONE
+            return TRANSITION_LOADING_DONE
 
         return None
 

@@ -2,6 +2,7 @@ from ..game_state import GameState, GameOutcome, ScientistState, EquipmentState
 from ...contracts.input_state import InputState
 from ...contracts.intent import Intent
 from ...output.i_output_adapter import IOutputAdapter
+from scenario.transitions import TRANSITION_CONTINUE_SELECTED
 
 
 # --- Пропорции (нормализованные координаты 0..1, y=0 — верх) ---
@@ -21,9 +22,6 @@ BUTTON_SIZE = 0.05
 COLOR_TITLE = (1.0, 1.0, 1.0, 1.0)
 COLOR_TEXT = (0.85, 0.85, 0.85, 1.0)
 COLOR_BUTTON = (1.0, 1.0, 0.2, 1.0)
-
-# Временное событие для выхода в меню
-EVENT_CONTINUE = "continue_selected"
 
 
 class ResultsScene:
@@ -46,11 +44,10 @@ class ResultsScene:
         self._prev_input_state = input_state
 
         if Intent.MENU_SELECT in just_pressed:
-            return EVENT_CONTINUE
+            return TRANSITION_CONTINUE_SELECTED
         if Intent.POINTER_CLICK in just_pressed:
-            # Проверить, попал ли клик в кнопку «В меню»
             if self._hit_button(input_state.pointer_x, input_state.pointer_y):
-                return EVENT_CONTINUE
+                return TRANSITION_CONTINUE_SELECTED
         return None
 
     def _just_pressed(self, current: InputState) -> set[Intent]:
@@ -68,26 +65,22 @@ class ResultsScene:
     def render(self, output: IOutputAdapter, dt: float) -> None:
         output.begin_2d()
 
-        # Заголовок: победа или поражение
         if self.state.outcome == GameOutcome.VICTORY:
             title = "Победа!"
         else:
             title = "Поражение"
         output.draw_text(TITLE_X, TITLE_Y, title, TITLE_SIZE, COLOR_TITLE)
 
-        # Строки статистики
         lines = self._build_lines()
         for i, line in enumerate(lines):
             y = LINE_TOP_Y + i * LINE_STEP_Y
             output.draw_text(LINE_X, y, line, LINE_SIZE, COLOR_TEXT)
 
-        # Кнопка «В меню»
         output.draw_text(BUTTON_X, BUTTON_Y, "В меню", BUTTON_SIZE, COLOR_BUTTON)
 
         output.end_2d()
 
     def _build_lines(self) -> list[str]:
-        """Строки статистики из GameState."""
         s = self.state
         scientists_total = len(s.scientists)
         scientists_delivered = sum(
@@ -111,5 +104,4 @@ class ResultsScene:
         return lines
 
     def _hit_button(self, px: float, py: float) -> bool:
-        # Кнопка «В меню» на BUTTON_X, BUTTON_Y
         return abs(py - BUTTON_Y) < 0.05 and abs(px - BUTTON_X) < 0.15
