@@ -1,32 +1,30 @@
-from dataclasses import dataclass, field
+from config import world
 
 
-@dataclass(frozen=True)
-class LandingGearConfig:
-    # Точки опор в локальных координатах (x, y) — фиксированные
-    contact_points: tuple[tuple[float, float], ...] = (
-        (0.0, 1.5),
-        (-1.0, -1.0),
-        (1.0, -1.0),
-    )
-    max_landing_slope: float = 0.15      # метры разницы высот между опорами
-    landing_epsilon: float = 0.15        # допуск касания
-
-
-@dataclass(frozen=True)
 class GameConfig:
-    # Вертолёт
-    max_hp: float = 100.0
-    max_fuel: float = 100.0
-    fuel_burn_per_second: float = 2.0
-    hp_loss_in_wind_per_second: float = 5.0
-    max_slots: int = 15
-    landing_speed: float = 1.5  # целевая скорость снижения при LAND, м/с
-    landing_speed_tolerance: float = 0.2  # допуск, чтобы не дёргать vz каждый кадр
-    safe_landing_vertical_speed: float = 2.5  # порог крушения при LAND
-    hard_landing_vertical_speed: float = 4.0  # порог крушения при обычном снижении
-    # Шторм
-    storm_duration: float = 300.0        # секунд до пика
+    """Параметры игры. Заполняется в main_web.py (params + world)."""
 
-    landing_gear: LandingGearConfig = field(default_factory=LandingGearConfig)
+    def __init__(self, params: dict) -> None:
+        # Мир (константы)
+        self.gravity = world.GRAVITY
+        self.drag = world.DRAG
+        self.sink_speed = world.SINK_SPEED
+        self.storm_duration = world.STORM_DURATION
 
+        # Вертолёт (из params.json)
+        self.max_hp = params["max_hp"]
+        self.max_fuel = params["max_fuel"]
+        self.fuel_burn_per_second = params["fuel_burn_per_second"]
+        self.hp_loss_in_wind_per_second = params["hp_loss_in_wind_per_second"]
+        self.max_slots = params["max_slots"]
+        self.accel_forward = params["accel_forward"]
+        self.accel_strafe = params["accel_strafe"]
+        self.accel_vertical = params["accel_vertical"]
+        self.yaw_speed = params["yaw_speed"]
+        self.landing_speed = params["landing_speed"]
+        self.landing_speed_tolerance = params["landing_speed_tolerance"]
+        self.safe_landing_vertical_speed = params["safe_landing_vertical_speed"]
+        self.hard_landing_vertical_speed = params["hard_landing_vertical_speed"]
+        self.contact_points = tuple(tuple(p) for p in params["contact_points"])
+        self.max_landing_slope = params["max_landing_slope"]
+        self.landing_epsilon = params["landing_epsilon"]
