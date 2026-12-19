@@ -2,16 +2,10 @@
 from enum import Enum, auto
 from browser import window
 import math
-
+from ..contracts.camera_mode import CameraMode
 from ..logic.game_config import CameraConfig
 
 BABYLON = window.BABYLON
-
-
-class CameraMode(Enum):
-    FLIGHT = auto()   # за вертолётом, чуть сверху
-    LOOK = auto()     # обзор: игрок вращает вокруг вертолёта
-    WINCH = auto()    # (не реализовано) камера следует за крюком лебёдки
 
 
 class WebCameraController:

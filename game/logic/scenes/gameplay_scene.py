@@ -1,10 +1,9 @@
-from loaders.asset_status import AssetStatus
 from scenario.transitions import TRANSITION_GAME_FINISHED
-from ..game_state import GameState, GameOutcome, Helicopter
+from ..game_state import GameState, GameOutcome
 from ..game_logic import GameLogic
 from ...contracts.physics_report import PhysicsReport
 from ...contracts.input_state import InputState
-from ...contracts.intent import Intent
+from ...contracts.camera_mode import CameraMode
 from ...output.i_output_adapter import IOutputAdapter
 from ...input.gameplay_input_mapper import GameplayInputMapper
 
@@ -29,9 +28,6 @@ COLOR_HP = (0.3, 0.8, 0.3, 1.0)
 COLOR_FUEL = (0.3, 0.6, 0.9, 1.0)
 COLOR_TEXT = (0.9, 0.9, 0.9, 1.0)
 
-GROUP_NAME = "loading_gameplay"
-HELICOPTER_PATH = "assets/models/helicopter/base_model.glb"
-
 
 class GameplayScene:
     """Геймплей: вертолёт, физика, логика, HUD."""
@@ -44,8 +40,8 @@ class GameplayScene:
         camera_controller,
         mapper: GameplayInputMapper,
         start_report: PhysicsReport,
-        asset_manager,
-        output: IOutputAdapter,
+        start_pos: tuple[float, float, float] = (0.0, 0.0, 6.0),
+        output: IOutputAdapter = None,
     ) -> None:
         self.state = state
         self.logic = logic
@@ -53,36 +49,47 @@ class GameplayScene:
         self.camera = camera_controller
         self.mapper = mapper
         self.last_report = start_report
-        self.asset_manager = asset_manager
+        self.start_pos = start_pos
         self._output = output
 
     # --- жизненный цикл ---
     def enter(self) -> None:
         cfg = self.state.config
-        self.state.helicopter = Helicopter(hp=cfg.max_hp, fuel=cfg.max_fuel)
+        local_id = self.state.local_id
+        heli = self.state.local_helicopter()
+        if heli is not None:
+            heli.StateReset()
         self.state.outcome = GameOutcome.IN_PROGRESS
         self.state.crash_reason = ""
         self.state.storm_remaining = cfg.storm_duration
-        self.physics.reset()
+        # Сброс груза (закладка: сейчас пусто, но сбрасываем)
+        self.state.scientists.clear()
+        self.state.equipment.clear()
+        self.physics.reset(local_id)
+        self.camera.reset()
         self.last_report = PhysicsReport(
-            position_3d=(0.0, 0.0, 6.0),
+            position_3d=self.start_pos,
             velocity_3d=(0.0, 0.0, 0.0),
             rotation_3d=(0.0, 0.0, 0.0),
         )
-
-        mesh = self.asset_manager.get(GROUP_NAME, HELICOPTER_PATH)
-        if mesh is not None and hasattr(self._output, "set_helicopter_mesh"):
-            self._output.set_helicopter_mesh(mesh)
+        # Меш вертолёта уже положен сценой загрузки (LoadingGameplayScene)
+        # через output.set_helicopter_mesh(local_id, mesh).
 
     def exit(self) -> None:
         pass
 
     # --- обновление ---
     def update(self, input_state: InputState, dt: float) -> str | None:
+        local_id = self.state.local_id
+        heli = self.state.local_helicopter()
         frame = self.mapper.map(input_state)
-        intent = self.logic.tick(frame, self.last_report, dt)
-        self.last_report = self.physics.step(intent, dt)
-        self.camera.update(self.last_report, frame.look_around)
+        intent = self.logic.tick(local_id, frame, self.last_report, dt)
+        if heli is not None and heli.config is not None:
+            self.last_report = self.physics.step(
+                local_id, heli.config, intent, dt
+            )
+        mode = CameraMode.LOOK if frame.look_around else CameraMode.FLIGHT
+        self.camera.update(self.last_report, mode)
 
         if self.logic.state.outcome != GameOutcome.IN_PROGRESS:
             return TRANSITION_GAME_FINISHED
@@ -90,28 +97,32 @@ class GameplayScene:
 
     # --- отрисовка ---
     def render(self, output: IOutputAdapter, dt: float) -> None:
-        output.render_gameplay(self.state, self.last_report)
+        local_id = self.state.local_id
+        output.render_gameplay(self.state, {local_id: self.last_report})
         self._render_hud(output)
 
     def _render_hud(self, output: IOutputAdapter) -> None:
-        h = self.state.helicopter
-        cfg = self.state.config
+        local_id = self.state.local_id
+        heli = self.state.local_helicopter()
+        if heli is None or heli.config is None:
+            return
+        cfg = heli.config
 
-        hp_ratio = max(0.0, min(1.0, h.hp / cfg.max_hp))
+        hp_ratio = max(0.0, min(1.0, heli.hp / cfg.max_hp))
         output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W, HP_BAR_H, (0.2, 0.2, 0.2, 1.0))
         output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W * hp_ratio, HP_BAR_H, COLOR_HP)
 
-        fuel_ratio = max(0.0, min(1.0, h.fuel / cfg.max_fuel))
+        fuel_ratio = max(0.0, min(1.0, heli.fuel / cfg.max_fuel))
         output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H, (0.2, 0.2, 0.2, 1.0))
         output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H * fuel_ratio, COLOR_FUEL)
 
         x, y, z = self.last_report.position_3d
         vz = self.last_report.velocity_3d[2]
         lines = [
-            f"HP: {h.hp:.0f}/{cfg.max_hp:.0f}",
-            f"Fuel: {h.fuel:.0f}/{cfg.max_fuel:.0f}",
+            f"HP: {heli.hp:.0f}/{cfg.max_hp:.0f}",
+            f"Fuel: {heli.fuel:.0f}/{cfg.max_fuel:.0f}",
             f"Alt: {z:.1f}  Vz: {vz:.2f}",
-            f"Slots: {self.state.slots_free()}",
+            f"Slots: {self.state.slots_free(local_id)}",
             f"Storm: {self.state.storm_remaining:.0f}s",
             f"Outcome: {self.state.outcome.name}",
         ]
