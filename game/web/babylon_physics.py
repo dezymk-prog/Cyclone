@@ -1,143 +1,145 @@
+from dataclasses import dataclass, field
+import math
+
 from browser import window
 from ..contracts.physics_intent import PhysicsIntent
 from ..contracts.physics_report import PhysicsReport, ContactInfo, HelicopterWorldContact
 from ..contracts.action_frame import VerticalIntent
-import math
+from ..logic.game_config import GameConfig, HelicopterConfig
 
 
 BABYLON = window.BABYLON
 
 
+@dataclass
+class HeliPhysicsState:
+    position: list[float] = field(default_factory=lambda: [0.0, 0.0, 6.0])
+    velocity: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
+    yaw: float = 0.0
+    is_touching_ground: bool = False
+
+
 class BabylonPhysics:
-    """Простейшая физика вертолёта. Позиция в 3D: x, y — плоскость, z — высота."""
+    """Простейшая физика вертолётов. Позиция в 3D: x, y — плоскость, z — высота.
+    Состояние — на каждый вертолёт (dict[id, HeliPhysicsState])."""
 
-    def __init__(self,  world_map, landing_gear, start_pos=(0.0, 0.0, 6.0)) -> None:
+    def __init__(self, world_map, game_config: GameConfig,
+                 start_pos=(0.0, 0.0, 6.0)) -> None:
         self.map = world_map
-        self.gear = landing_gear
-        self.is_touching_ground = False
+        self.game_config = game_config
+        self._default_start_pos = start_pos
+        self._states: dict[str, HeliPhysicsState] = {}
 
-        self.position = list(start_pos)   # x, y, z
-        self.velocity = [0.0, 0.0, 0.0]   # vx, vy, vz
-        self.yaw = 0.0
+    def _state_get(self, helicopter_id: str) -> HeliPhysicsState:
+        st = self._states.get(helicopter_id)
+        if st is None:
+            st = HeliPhysicsState(position=list(self._default_start_pos))
+            self._states[helicopter_id] = st
+        return st
 
-        self.accel_forward = 6.0
-        self.accel_strafe = 6.0
-        self.accel_vertical = 15.0
-        self.gravity = -9.81
-        self.drag = 0.6
-        self.yaw_speed = 1.5
-        self.sink_speed = -1.0  # скорость погружения под водой, м/с
-
-    def step(self, intent: PhysicsIntent, dt: float) -> PhysicsReport:
+    def step(self, helicopter_id: str, heli_config: HelicopterConfig,
+             intent: PhysicsIntent, dt: float) -> PhysicsReport:
+        st = self._state_get(helicopter_id)
         impact_vz = 0.0
 
         # Горизонтальное ускорение в мировых осях по yaw
-        cy = math.cos(self.yaw)
-        sy = math.sin(self.yaw)
+        cy = math.cos(st.yaw)
+        sy = math.sin(st.yaw)
 
-        ay = (intent.forward * cy - intent.strafe * sy) * self.accel_forward
-        ax = (intent.forward * sy + intent.strafe * cy) * self.accel_strafe
+        ay = (intent.forward * cy - intent.strafe * sy) * heli_config.accel_forward
+        ax = (intent.forward * sy + intent.strafe * cy) * heli_config.accel_strafe
 
         # Вертикаль
+        gear = heli_config.landing_gear
         if intent.vertical == VerticalIntent.ASCEND:
-            az = self.accel_vertical
+            az = heli_config.accel_vertical
         elif intent.vertical == VerticalIntent.DESCEND:
-            az = -self.accel_vertical
+            az = -heli_config.accel_vertical
         elif intent.vertical == VerticalIntent.LAND:
-            az = -self.accel_vertical * 0.5
+            az = -heli_config.accel_vertical * gear.landing_descend_factor
         else:
-            az = -self.gravity
+            az = -self.game_config.gravity
 
         if intent.target_vertical_speed is not None:
-            # Автопилот посадки: подводим vz к целевой, не давая уйти ниже
             target = intent.target_vertical_speed
-            tol = 0.0  # можно взять из конфига, но физика не знает GameConfig — передайте в конструктор
-            if self.velocity[2] > target + tol:
-                # снижаемся быстрее цели — тормозим
-                self.velocity[2] = max(target, self.velocity[2] - self.accel_vertical * dt)
-            elif self.velocity[2] < target - tol:
-                # снижаемся медленнее цели (или набираем) — подводим к цели
-                self.velocity[2] = min(target, self.velocity[2] + self.accel_vertical * dt)
-            # Внешние силы (ветер) — сюда, после автопилота
-            # self.velocity[2] += wind_force_z * dt
-            # иначе — в пределах допуска, не трогаем
+            tol = gear.landing_speed_tolerance
+            if st.velocity[2] > target + tol:
+                st.velocity[2] = max(target, st.velocity[2] - heli_config.accel_vertical * dt)
+            elif st.velocity[2] < target - tol:
+                st.velocity[2] = min(target, st.velocity[2] + heli_config.accel_vertical * dt)
         else:
-            # Гравитация, при отключенном автопилоте
-            az += self.gravity
-            # обычная интеграция (ASCEND, DESCEND, HOLD)
-            self.velocity[2] += az * dt
+            az += self.game_config.gravity
+            st.velocity[2] += az * dt
 
         # Интеграция
-        self.velocity[0] += ax * dt
-        self.velocity[1] += ay * dt
+        st.velocity[0] += ax * dt
+        st.velocity[1] += ay * dt
 
         # Драг
         for i in range(3):
-            self.velocity[i] *= (1.0 - self.drag * dt)
+            st.velocity[i] *= (1.0 - self.game_config.drag * dt)
 
-        self.position[0] += self.velocity[0] * dt
-        self.position[1] += self.velocity[1] * dt
-        self.position[2] += self.velocity[2] * dt
+        st.position[0] += st.velocity[0] * dt
+        st.position[1] += st.velocity[1] * dt
+        st.position[2] += st.velocity[2] * dt
 
         # Yaw
-        self.yaw += intent.yaw * self.yaw_speed * dt
+        st.yaw += intent.yaw * heli_config.yaw_speed * dt
 
         events = []
-        # Коллизия с землёй: проверяем точки опор
-        self.is_touching_ground = False
-        ground_z = self._ground_z_under_helicopter()
+        # Коллизия с землёй
+        st.is_touching_ground = False
+        ground_z = self._ground_z_under_helicopter(st, heli_config)
 
-        if self.position[2] <= ground_z:
-            # Вертолёт коснулся земли (или ниже)
-            impact_vz = self.velocity[2]
-            self.position[2] = ground_z
-            if self.velocity[2] < 0.0:
-                self.velocity[2] = 0.0
-            self.is_touching_ground = True
+        if st.position[2] <= ground_z:
+            impact_vz = st.velocity[2]
+            st.position[2] = ground_z
+            if st.velocity[2] < 0.0:
+                st.velocity[2] = 0.0
+            st.is_touching_ground = True
 
-        # после интеграции position[2]:
-        px = self.position[0]
-        py = self.position[1]
+        px = st.position[0]
+        py = st.position[1]
         water_level = self.map.water_level_at(px, py)
-        if water_level is not None and self.position[2] < water_level:
-            self.velocity[2] = self.sink_speed
+        if water_level is not None and st.position[2] < water_level:
+            st.velocity[2] = self.game_config.sink_speed
             bottom = self.map.bottom_height_at(px, py)
-            if bottom is not None and self.position[2] < bottom:
-                self.position[2] = bottom
-                self.velocity[2] = 0.0
+            if bottom is not None and st.position[2] < bottom:
+                st.position[2] = bottom
+                st.velocity[2] = 0.0
 
         return PhysicsReport(
-            position_3d=tuple(self.position),
-            velocity_3d=tuple(self.velocity),
-            rotation_3d=(self.yaw, 0.0, 0.0),
-            is_touching_ground=self.is_touching_ground,
+            position_3d=tuple(st.position),
+            velocity_3d=tuple(st.velocity),
+            rotation_3d=(st.yaw, 0.0, 0.0),
+            is_touching_ground=st.is_touching_ground,
             impact_vertical_speed=impact_vz,
             events=events,
         )
 
-    def _ground_z_under_helicopter(self) -> float:
-        x, y, z = self.position
-        # Если над площадкой — высота площадки
+    def _ground_z_under_helicopter(self, st: HeliPhysicsState,
+                                   heli_config: HelicopterConfig) -> float:
+        x, y, z = st.position
         pad = self.map.landing_pad_at(x, y)
         if pad is not None:
             return pad.height
-        # Если над водой - -inf
         if self.map.is_water_at(x, y):
-            return float("-inf")  # над водой земли нет
+            return float("-inf")
         max_ground = float("-inf")
-        # Иначе — максимальная высота земли под точками опор
-        # (чтобы вертолёт не провалился ни одной опорой)
-        cy = math.cos(self.yaw)
-        sy = math.sin(self.yaw)
-        for lx, ly in self.gear.contact_points:
+        cy = math.cos(st.yaw)
+        sy = math.sin(st.yaw)
+        for lx, ly in heli_config.landing_gear.contact_points:
             wx = x + lx * cy - ly * sy
             wy = y + lx * sy + ly * cy
             h = self.map.height_at(wx, wy)
             max_ground = max(max_ground, h)
         return max_ground
 
-    def reset(self, start_pos=(0.0, 0.0, 6.0)):
-        self.position = list(start_pos)
-        self.velocity = [0.0, 0.0, 0.0]
-        self.yaw = 0.0
-        self.is_touching_ground = False
+    def reset(self, helicopter_id: str, start_pos=None) -> None:
+        st = self._state_get(helicopter_id)
+        if start_pos is None:
+            start_pos = self._default_start_pos
+        st.position = list(start_pos)
+        st.velocity = [0.0, 0.0, 0.0]
+        st.yaw = 0.0
+        st.is_touching_ground = False

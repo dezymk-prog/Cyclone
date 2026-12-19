@@ -10,6 +10,7 @@ class LandingGearConfig:
     hard_landing_vertical_speed: float
     landing_speed: float
     landing_speed_tolerance: float
+    landing_descend_factor: float
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class HelicopterConfig:
             hard_landing_vertical_speed=params["hard_landing_vertical_speed"],
             landing_speed=params["landing_speed"],
             landing_speed_tolerance=params["landing_speed_tolerance"],
+            landing_descend_factor=params["landing_descend_factor"],
         )
         return cls(
             max_hp=params["max_hp"],
