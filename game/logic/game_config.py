@@ -1,5 +1,35 @@
 from dataclasses import dataclass
+import math
 
+
+@dataclass(frozen=True)
+class CameraConfig:
+    alpha: float
+    beta: float
+    radius: float
+    radius_min: float
+    radius_max: float
+
+    @classmethod
+    def ConfigLoad(cls, data: dict) -> "CameraConfig":
+        return cls(
+            alpha=data["alpha"],
+            beta=data["beta"],
+            radius=data["radius"],
+            radius_min=data["radius_min"],
+            radius_max=data["radius_max"],
+        )
+
+    @classmethod
+    def ConfigDefault(cls) -> "CameraConfig":
+        return cls(
+            alpha=-math.pi / 2,
+            beta=math.pi / 3,
+            radius=40.0,
+            radius_min=10.0,
+            radius_max=100.0,
+        )
+    
 
 @dataclass(frozen=True)
 class LandingGearConfig:
