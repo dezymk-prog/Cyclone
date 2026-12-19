@@ -8,14 +8,14 @@ from .helicopter_config import HelicopterConfig
 class HelicopterState(Enum):
     FLYING = auto()    # в воздухе, нормальный полёт
     LANDED = auto()    # на земле/площадке (безопасно)
-    FALLING = auto()   # падает (потеря тяги/управления), ещё не разбился
+    FALLING = auto()   # падает (необратимая потеря тяги/управления)
     CRASHED = auto()   # разбился
 
 
 class FailureState(Enum):
     NONE = auto()
-    OUT_OF_FUEL = auto()
-    STORM_PEAK = auto()
+    OUT_OF_FUEL = auto()   # необратимо: потеря тяги
+    STORM_PEAK = auto()    # необратимо: потеря управления
 
 
 class WinchState(Enum):
@@ -41,6 +41,7 @@ class Helicopter:
     cargo_attached_id: Optional[str] = None
     is_landing_mode: bool = False
     control_disturbed: bool = False
+    control_disturbed_remaining: float = 0.0
     ground_contact: Optional[str] = None
 
     @property
@@ -65,4 +66,5 @@ class Helicopter:
         self.cargo_attached_id = None
         self.is_landing_mode = False
         self.control_disturbed = False
+        self.control_disturbed_remaining = 0.0
         self.ground_contact = None

@@ -24,51 +24,73 @@ class Scenario:
         data = json.loads(req.data)
         data = adapt_scenario(data)   # версионность (может поднять ValueError)
         self._data = data
-        self._initial = data.get("initial")
         self._scenes = data.get("scenes", {})
+        self._initial = data.get("initial")
         self._validate()
         self._valid = True
 
     # ---------- валидация ----------
     def _validate(self) -> None:
-        known_scenes = set(S.__dict__.values())
-        known_transitions = set(T.__dict__.values())
+        known_scenes = {v for k, v in vars(S).items() if k.startswith("SCENE_")}
+        known_transitions = {
+            v for k, v in vars(T).items() if k.startswith("TRANSITION_")
+        }
 
+        # 1. scenes обязательно, словарь, не пуст
+        if not isinstance(self._scenes, dict) or not self._scenes:
+            raise ValueError("scenario: 'scenes' missing, not a dict, or empty")
+
+        # 2. initial: если нет — первый ключ scenes; если есть — должен быть в scenes
         if self._initial is None:
-            self._logger.uplog(LogLevel.ERROR, "scenario: missing 'initial'")
-        elif self._initial not in known_scenes:
-            self._logger.uplog(
-                LogLevel.WARNING,
-                f"scenario: initial scene '{self._initial}' not in scenes.py",
+            self._initial = next(iter(self._scenes.keys()))
+        elif self._initial not in self._scenes:
+            raise ValueError(
+                f"scenario: initial scene '{self._initial}' not in scenes"
             )
 
+        # 3. проверка всех сцен и всех переходов
         for name, scene_data in self._scenes.items():
             if name not in known_scenes:
                 self._logger.uplog(
                     LogLevel.WARNING,
-                    f"scenario: scene '{name}' not in scenes.py",
+                    f"scenario: scene '{name}' not in scenes.py (ignored)",
                 )
+            if not isinstance(scene_data, dict):
+                raise ValueError(f"scenario: scene '{name}' is not a dict")
+
             transitions = scene_data.get("transitions", {})
+            if not isinstance(transitions, dict):
+                raise ValueError(
+                    f"scenario: scene '{name}' transitions is not a dict"
+                )
+
             for event, to_scene in transitions.items():
                 if event not in known_transitions:
-                    self._logger.uplog(
-                        LogLevel.WARNING,
-                        f"scenario: transition '{name}' --{event}--> "
-                        f"event '{event}' not in transitions.py",
+                    raise ValueError(
+                        f"scenario: transition event '{event}' in scene "
+                        f"'{name}' not in transitions.py"
                     )
-                if to_scene not in known_scenes:
-                    self._logger.uplog(
-                        LogLevel.WARNING,
+                if to_scene not in self._scenes:
+                    raise ValueError(
                         f"scenario: transition '{name}' --{event}--> "
-                        f"unknown scene '{to_scene}'",
+                        f"unknown scene '{to_scene}'"
                     )
-            for item in scene_data.get("items", []):
+
+            items = scene_data.get("items", [])
+            if not isinstance(items, list):
+                raise ValueError(
+                    f"scenario: scene '{name}' items is not a list"
+                )
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ValueError(
+                        f"scenario: scene '{name}' item is not a dict"
+                    )
                 event = item.get("event")
                 if event is not None and event not in known_transitions:
-                    self._logger.uplog(
-                        LogLevel.WARNING,
+                    raise ValueError(
                         f"scenario: item event '{event}' in scene '{name}' "
-                        f"not in transitions.py",
+                        f"not in transitions.py"
                     )
 
     # ---------- данные ----------

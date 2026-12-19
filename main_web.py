@@ -23,6 +23,7 @@ from game.logic.scenes.loading_gameplay_scene import LoadingGameplayScene
 from game.logic.scenes.gameplay_scene import GameplayScene
 from game.logic.scenes.loading_results_scene import LoadingResultsScene
 from game.logic.scenes.results_scene import ResultsScene
+from game.logic.scenes.error_scene import ErrorScene
 from game.web.web_input_source import WebInputSource
 from game.web.babylon_physics import BabylonPhysics
 from game.web.babylon_output import BabylonOutput
@@ -41,23 +42,12 @@ def hide_loading_overlay() -> None:
         overlay.style.display = "none"
 
 
-def show_error_on_overlay(message: str) -> None:
-    overlay = document.getElementById("loading-overlay")
-    if overlay is not None:
-        overlay.innerHTML = (
-            f'<div style="color:#fff;font-family:monospace;'
-            f'font-size:18px;text-align:center;">{message}</div>'
-        )
-
-
 def _babylon_loader_from_path(scene, path: str) -> BabylonAssetLoader:
-    """Разобрать путь .glb на root_url/file_name для BabylonAssetLoader."""
     root_url, file_name = path.rsplit("/", 1)
     return BabylonAssetLoader(scene, "", root_url + "/", file_name)
 
 
 def _build_loaders(scene, helicopters: list[dict], world_path: str) -> dict:
-    """Собрать лоадеры по описаниям: модели (glb), params.json, world.json."""
     loaders = {}
     for h in helicopters:
         if h.get("model"):
@@ -74,6 +64,9 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
                   logger) -> dict:
     scenes = {}
     for name, data in scenario.scenes.items():
+        if name not in _KNOWN_SCENES:
+            logger.uplog(LogLevel.WARNING, f"scenes: unknown scene '{name}' ignored")
+            continue
         if name == SCENE_MAIN_MENU:
             scenes[name] = MainMenuScene(
                 items=data.get("items", []),
@@ -116,16 +109,20 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
         elif name == SCENE_RESULTS:
             scenes[name] = ResultsScene(state)
         elif name == SCENE_ERROR:
-            scenes[name] = MainMenuScene(
-                items=[{"label": "В главное меню", "event": "back_selected"}],
-                title=data.get("title", "Ошибка сценария"),
-            )
-        else:
-            raise ValueError(f"unknown scene name: {name}")
+            scenes[name] = ErrorScene(data.get("title", "Ошибка сценария"))
     return scenes
 
 
-def start(scenario, logger) -> None:
+_KNOWN_SCENES = {
+    SCENE_MAIN_MENU, SCENE_CONTINUE_GAME, SCENE_SETTINGS, SCENE_QUIT,
+    SCENE_LOADING_GAMEPLAY, SCENE_GAMEPLAY,
+    SCENE_LOADING_RESULTS, SCENE_RESULTS, SCENE_ERROR,
+}
+
+
+def _build_runtime(scenario, logger, error_message: str | None = None):
+    """Создать движок, вывод, ввод, сцены, менеджер сцен.
+    При error_message — менеджер стартует с ErrorScene."""
     canvas = document["renderCanvas"]
     canvas.focus()
     canvas.bind("click", lambda ev: canvas.focus())
@@ -154,7 +151,6 @@ def start(scenario, logger) -> None:
     camera_controller = WebCameraController(
         scene, canvas, CameraConfig.ConfigDefault()
     )
-
     asset_manager = AssetManager()
 
     last_report = PhysicsReport(
@@ -163,11 +159,27 @@ def start(scenario, logger) -> None:
         rotation_3d=(0.0, 0.0, 0.0),
     )
 
-    scenes = _build_scenes(
-        scenario, state, logic, physics, camera_controller,
-        gameplay_mapper, last_report, asset_manager, output, logger,
-    )
-    scene_manager = GameSceneManager(scenes, scenario, asset_manager, logger)
+    if error_message is not None:
+        error_scene = ErrorScene(error_message)
+        scenes = {SCENE_ERROR: error_scene}
+
+        class _ErrorManager:
+            current = SCENE_ERROR
+            def __init__(self, sc):
+                self.scenes = sc
+                self.scenes[SCENE_ERROR].enter()
+            def update(self, input_state, dt):
+                self.scenes[SCENE_ERROR].update(input_state, dt)
+            def render(self, output, dt):
+                self.scenes[SCENE_ERROR].render(output, dt)
+
+        scene_manager = _ErrorManager(scenes)
+    else:
+        scenes = _build_scenes(
+            scenario, state, logic, physics, camera_controller,
+            gameplay_mapper, last_report, asset_manager, output, logger,
+        )
+        scene_manager = GameSceneManager(scenes, scenario, asset_manager, logger)
 
     def loop() -> None:
         dt = max(engine.getDeltaTime() / 1000.0, 1.0 / 120.0)
@@ -188,14 +200,13 @@ async def main() -> None:
     scenario = Scenario(logger)
     try:
         await scenario.load(SCENARIO_URL)
-        hide_loading_overlay()
-        start(scenario, logger)
-    except ValueError as e:
-        logger.uplog(LogLevel.ERROR, f"scenario version error: {e}")
-        show_error_on_overlay(f"Ошибка сценария: {e}")
     except Exception as e:
         logger.uplog(LogLevel.ERROR, f"scenario load error: {e}")
-        show_error_on_overlay(f"Ошибка загрузки: {e}")
+        hide_loading_overlay()
+        _build_runtime(None, logger, error_message=str(e))
+        return
+    hide_loading_overlay()
+    _build_runtime(scenario, logger)
 
 
 aio.run(main())

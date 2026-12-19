@@ -58,7 +58,15 @@ class GameLogic:
             if heli.fuel <= 0.0:
                 self._fail(heli, FailureState.OUT_OF_FUEL)
 
-        # 4. Сформировать намерение
+        # 4. Обновить временные воздействия (ветер/турбулентность)
+        if heli.control_disturbed_remaining > 0.0:
+            heli.control_disturbed_remaining = max(
+                0.0, heli.control_disturbed_remaining - dt
+            )
+            if heli.control_disturbed_remaining <= 0.0:
+                heli.control_disturbed = False
+
+        # 5. Сформировать намерение
         return self._make_intent(heli, frame)
 
     # ---------- обработка отчёта физики ----------
@@ -176,12 +184,21 @@ class GameLogic:
             winch=frame.winch,
         )
 
-    # ---------- отказ (потеря тяги/управления) ----------
+    # ---------- необратимый отказ (потеря тяги/управления) ----------
     def _fail(self, heli: Helicopter, failure: FailureState) -> None:
         if heli.state in (HelicopterState.FLYING, HelicopterState.LANDED):
             heli.state = HelicopterState.FALLING
         if heli.failure == FailureState.NONE:
             heli.failure = failure
+
+    # ---------- временное воздействие (порыв ветра/турбулентность) ----------
+    def _disturb(self, heli: Helicopter, duration: float) -> None:
+        """Временное воздействие: вертолёт «переживает» его и возвращается в FLYING.
+        Не меняет state на FALLING и не ставит FailureState."""
+        heli.control_disturbed = True
+        heli.control_disturbed_remaining = max(
+            heli.control_disturbed_remaining, duration
+        )
 
     # ---------- крушение ----------
     def _crash(self, heli: Helicopter, reason: str) -> None:
