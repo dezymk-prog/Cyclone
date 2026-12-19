@@ -82,6 +82,7 @@ class ResultsScene:
 
     def _build_lines(self) -> list[str]:
         s = self.state
+        heli = s.local_helicopter()
         scientists_total = len(s.scientists)
         scientists_delivered = sum(
             1 for x in s.scientists.values()
@@ -95,8 +96,8 @@ class ResultsScene:
         lines = [
             f"Учёные: {scientists_delivered} / {scientists_total}",
             f"Оборудование: {equipment_delivered} / {equipment_total}",
-            f"HP: {s.helicopter.hp:.0f} / {s.config.max_hp:.0f}",
-            f"Топливо: {s.helicopter.fuel:.0f} / {s.config.max_fuel:.0f}",
+            f"HP: {heli.hp:.0f} / {heli.config.max_hp:.0f}",
+            f"Топливо: {heli.fuel:.0f} / {heli.config.max_fuel:.0f}",
             f"До шторма: {s.storm_remaining:.0f} с",
         ]
         if s.crash_reason:
