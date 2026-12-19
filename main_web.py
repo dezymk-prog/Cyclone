@@ -107,9 +107,11 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
                 title=data.get("title", "Обработка..."),
             )
         elif name == SCENE_RESULTS:
-            scenes[name] = ResultsScene(state)
+            scenes[name] = ResultsScene(
+                state, items=data.get("items", [])
+            )
         elif name == SCENE_ERROR:
-            scenes[name] = ErrorScene(data.get("title", "Ошибка сценария"))
+            scenes[name] = ErrorScene()
     return scenes
 
 
@@ -120,9 +122,7 @@ _KNOWN_SCENES = {
 }
 
 
-def _build_runtime(scenario, logger, error_message: str | None = None):
-    """Создать движок, вывод, ввод, сцены, менеджер сцен.
-    При error_message — менеджер стартует с ErrorScene."""
+def _build_runtime(scenario, logger):
     canvas = document["renderCanvas"]
     canvas.focus()
     canvas.bind("click", lambda ev: canvas.focus())
@@ -159,27 +159,11 @@ def _build_runtime(scenario, logger, error_message: str | None = None):
         rotation_3d=(0.0, 0.0, 0.0),
     )
 
-    if error_message is not None:
-        error_scene = ErrorScene(error_message)
-        scenes = {SCENE_ERROR: error_scene}
-
-        class _ErrorManager:
-            current = SCENE_ERROR
-            def __init__(self, sc):
-                self.scenes = sc
-                self.scenes[SCENE_ERROR].enter()
-            def update(self, input_state, dt):
-                self.scenes[SCENE_ERROR].update(input_state, dt)
-            def render(self, output, dt):
-                self.scenes[SCENE_ERROR].render(output, dt)
-
-        scene_manager = _ErrorManager(scenes)
-    else:
-        scenes = _build_scenes(
-            scenario, state, logic, physics, camera_controller,
-            gameplay_mapper, last_report, asset_manager, output, logger,
-        )
-        scene_manager = GameSceneManager(scenes, scenario, asset_manager, logger)
+    scenes = _build_scenes(
+        scenario, state, logic, physics, camera_controller,
+        gameplay_mapper, last_report, asset_manager, output, logger,
+    )
+    scene_manager = GameSceneManager(scenes, scenario, asset_manager, logger)
 
     def loop() -> None:
         dt = max(engine.getDeltaTime() / 1000.0, 1.0 / 120.0)
@@ -202,8 +186,12 @@ async def main() -> None:
         await scenario.load(SCENARIO_URL)
     except Exception as e:
         logger.uplog(LogLevel.ERROR, f"scenario load error: {e}")
-        hide_loading_overlay()
-        _build_runtime(None, logger, error_message=str(e))
+        msg = str(e)
+        try:
+            window.sessionStorage.setItem("game_error", msg)
+        except Exception:
+            pass
+        window.location.href = "error.html"
         return
     hide_loading_overlay()
     _build_runtime(scenario, logger)

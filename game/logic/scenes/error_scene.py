@@ -16,10 +16,10 @@ COLOR_TEXT = (0.9, 0.9, 0.9, 1.0)
 
 
 class ErrorScene:
-    """Сцена ошибки загрузки/валидации сценария. 2D-текст через IOutputAdapter.
-    Не привязана к вебу (может быть показана через Panda3D)."""
+    """Сцена ошибки (неизвестный переход при загруженном сценарии).
+    2D-текст через IOutputAdapter. Не привязана к вебу."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str = "Неизвестный переход сценария") -> None:
         self.message = message
         self._prev_input_state: InputState | None = None
 
@@ -30,7 +30,6 @@ class ErrorScene:
         pass
 
     def update(self, input_state: InputState, dt: float) -> str | None:
-        # Выхода нет — сцена ошибки терминальна.
         self._prev_input_state = input_state
         return None
 
@@ -45,7 +44,7 @@ class ErrorScene:
                 line, TEXT_SIZE, COLOR_TEXT, align="center",
             )
         output.end_2d()
-        
+
     @staticmethod
     def _wrap_lines(message: str, max_len: int = 60) -> list[str]:
         words = message.split()

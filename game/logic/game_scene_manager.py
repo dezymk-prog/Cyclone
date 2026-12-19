@@ -28,7 +28,15 @@ class GameSceneManager:
                 LogLevel.WARNING,
                 f"unknown transition '{event}' in scene '{self.current}'",
             )
-            self._switch_to(SCENE_ERROR)
+            self._switch_to_error()
+            return
+        if next_scene not in self.scenes:
+            self._logger.uplog(
+                LogLevel.WARNING,
+                f"transition to unknown scene '{next_scene}' "
+                f"from '{self.current}'",
+            )
+            self._switch_to_error()
             return
         self._switch_to(next_scene)
 
@@ -41,3 +49,12 @@ class GameSceneManager:
         self.current = scene
         self.scenes[scene].enter()
         self.asset_manager.flush(prev)
+
+    def _switch_to_error(self) -> None:
+        if SCENE_ERROR in self.scenes:
+            self._switch_to(SCENE_ERROR)
+        else:
+            self._logger.uplog(
+                LogLevel.ERROR,
+                "game_scene_manager: error scene is missing, staying in current",
+            )

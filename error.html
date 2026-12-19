@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ошибка — Эвакуация</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #141820; color: #e6e6e6;
+      font-family: monospace;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .box {
+      max-width: 640px; padding: 24px; text-align: center;
+    }
+    .title { font-size: 28px; color: #ff6666; margin-bottom: 16px; }
+    .msg { font-size: 16px; line-height: 1.4; margin-bottom: 24px; white-space: pre-wrap; }
+    button {
+      font-size: 16px; padding: 10px 24px; cursor: pointer;
+      background: #2a6fb0; color: #fff; border: none; border-radius: 4px;
+    }
+    button:hover { background: #3a85cc; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="title">Ошибка загрузки игры</div>
+    <div class="msg" id="msg">Не удалось загрузить игру. Проверьте соединение и перезагрузите страницу.</div>
+    <button onclick="window.location.href='index.html'">Перезагрузить</button>
+  </div>
+  <script>
+    (function() {
+      var params = new URLSearchParams(window.location.search);
+      var msg = params.get("msg");
+      if (!msg) {
+        try { msg = sessionStorage.getItem("game_error"); } catch (e) {}
+      }
+      if (msg) {
+        document.getElementById("msg").textContent = msg;
+      }
+    })();
+  </script>
+</body>
+</html>

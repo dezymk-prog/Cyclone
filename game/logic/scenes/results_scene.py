@@ -16,39 +16,59 @@ LINE_TOP_Y = 0.30
 LINE_STEP_Y = 0.07
 LINE_SIZE = 0.04
 
-BUTTON_X = 0.5
-BUTTON_Y = 0.85
-BUTTON_SIZE = 0.05
+ITEMS_X = 0.5
+ITEMS_TOP_Y = 0.80
+ITEMS_STEP_Y = 0.08
+ITEMS_SIZE = 0.05
+HIT_HALF_W = 0.20
 
 COLOR_TITLE = (1.0, 1.0, 1.0, 1.0)
 COLOR_TEXT = (0.85, 0.85, 0.85, 1.0)
-COLOR_BUTTON = (1.0, 1.0, 0.2, 1.0)
+COLOR_SELECTED = (1.0, 1.0, 0.2, 1.0)
+COLOR_NORMAL = (0.7, 0.7, 0.7, 1.0)
 
 
 class ResultsScene:
-    """Экран результатов: исход, причина, статистика, кнопка «В меню»."""
+    """Экран результатов: исход, статистика, пункты меню из сценария."""
 
-    def __init__(self, state: GameState) -> None:
+    def __init__(self, state: GameState, items: list[dict]) -> None:
         self.state = state
+        self.items = items          # [{"label": ..., "event": ...}, ...]
+        self.selected = 0
         self._prev_input_state: InputState | None = None
 
     # --- жизненный цикл ---
     def enter(self) -> None:
+        self.selected = 0
         self._prev_input_state = None
 
     def exit(self) -> None:
         pass
 
     # --- обновление ---
-    def update(self, input_state, dt) -> str | None:
+    def update(self, input_state: InputState, dt: float) -> str | None:
         just_pressed = self._just_pressed(input_state)
         self._prev_input_state = input_state
 
-        if Intent.MENU_SELECT in just_pressed:
-            return TRANSITION_CONTINUE_SELECTED
-        if Intent.POINTER_CLICK in just_pressed:
-            if self._hit_button(input_state.pointer_x, input_state.pointer_y):
-                return TRANSITION_CONTINUE_SELECTED
+        if not self.items:
+            return None
+
+        if Intent.MENU_UP in just_pressed:
+            self.selected = (self.selected - 1) % len(self.items)
+        elif Intent.MENU_DOWN in just_pressed:
+            self.selected = (self.selected + 1) % len(self.items)
+        elif Intent.MENU_SELECT in just_pressed:
+            return self._on_select()
+        elif Intent.POINTER_CLICK in just_pressed:
+            idx = self._hit_test(input_state.pointer_x, input_state.pointer_y)
+            if idx is not None:
+                self.selected = idx
+                return self._on_select()
+        return None
+
+    def _on_select(self) -> str | None:
+        if 0 <= self.selected < len(self.items):
+            return self.items[self.selected]["event"]
         return None
 
     def _just_pressed(self, current: InputState) -> set[Intent]:
@@ -61,6 +81,15 @@ class ResultsScene:
             if state.active and not prev_active:
                 result.add(intent)
         return result
+
+    def _hit_test(self, px: float, py: float) -> int | None:
+        if px < 0.0 or py < 0.0:
+            return None
+        for i in range(len(self.items)):
+            y = ITEMS_TOP_Y + i * ITEMS_STEP_Y
+            if abs(py - y) < ITEMS_STEP_Y / 2 and abs(px - ITEMS_X) < HIT_HALF_W:
+                return i
+        return None
 
     # --- отрисовка ---
     def render(self, output: IOutputAdapter, dt: float) -> None:
@@ -82,8 +111,11 @@ class ResultsScene:
             output.draw_text(LINE_X, y, line, LINE_SIZE,
                              COLOR_TEXT, align="center")
 
-        output.draw_text(BUTTON_X, BUTTON_Y, "В меню", BUTTON_SIZE,
-                         COLOR_BUTTON, align="center")
+        for i, item in enumerate(self.items):
+            y = ITEMS_TOP_Y + i * ITEMS_STEP_Y
+            color = COLOR_SELECTED if i == self.selected else COLOR_NORMAL
+            output.draw_text(ITEMS_X, y, item["label"], ITEMS_SIZE,
+                             color, align="center")
 
         output.end_2d()
 
@@ -111,6 +143,3 @@ class ResultsScene:
                 lines.append(f"Причина: {heli.crash_reason}")
         lines.append(f"До шторма: {s.storm_remaining:.0f} с")
         return lines
-
-    def _hit_button(self, px: float, py: float) -> bool:
-        return abs(py - BUTTON_Y) < 0.05 and abs(px - BUTTON_X) < 0.15

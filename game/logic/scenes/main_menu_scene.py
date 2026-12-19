@@ -11,6 +11,7 @@ ITEMS_X = 0.5
 ITEMS_TOP_Y = 0.40
 ITEMS_STEP_Y = 0.10
 ITEMS_SIZE = 0.05
+HIT_HALF_W = 0.20
 
 COLOR_TITLE = (1.0, 1.0, 1.0, 1.0)
 COLOR_SELECTED = (1.0, 1.0, 0.2, 1.0)
@@ -44,7 +45,7 @@ class MainMenuScene:
         elif Intent.MENU_SELECT in just_pressed:
             return self._on_select()
         elif Intent.POINTER_CLICK in just_pressed:
-            idx = self._hit_test(input_state.pointer_y)
+            idx = self._hit_test(input_state.pointer_x, input_state.pointer_y)
             if idx is not None:
                 self.selected = idx
                 return self._on_select()
@@ -77,11 +78,11 @@ class MainMenuScene:
                              color, align="center")
         output.end_2d()
 
-    def _hit_test(self, py: float) -> int | None:
-        if py < 0.0:
+    def _hit_test(self, px: float, py: float) -> int | None:
+        if px < 0.0 or py < 0.0:
             return None
         for i in range(len(self.items)):
             y = ITEMS_TOP_Y + i * ITEMS_STEP_Y
-            if abs(py - y) < ITEMS_STEP_Y / 2:
+            if abs(py - y) < ITEMS_STEP_Y / 2 and abs(px - ITEMS_X) < HIT_HALF_W:
                 return i
         return None
