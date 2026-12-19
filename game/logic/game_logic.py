@@ -1,7 +1,7 @@
 import math
 
 from ..contracts.action_frame import ActionFrame, VerticalIntent, WinchIntent
-from .game_config import GameConfig
+from .game_config import GameConfig, HelicopterConfig
 from .game_state import (
     GameState, GameOutcome, Helicopter, WinchState,
 )
@@ -11,39 +11,52 @@ from ..contracts.physics_report import (
     HelicopterCargoContact, CargoAttachFailed,
 )
 from ..map.world_map import WorldMap
+from uplog.log_level import LogLevel
 
 
 class GameLogic:
-    def __init__(self, state: GameState, world_map: WorldMap) -> None:
+    def __init__(self, state: GameState, world_map: WorldMap, logger) -> None:
         self.state = state
         self.map = world_map
+        self._logger = logger
 
     # ---------- главный тик ----------
-    def tick(self, frame: ActionFrame, report: PhysicsReport, dt: float) -> PhysicsIntent:
+    def tick(self, helicopter_id: str, frame: ActionFrame,
+             report: PhysicsReport, dt: float) -> PhysicsIntent:
         if self.state.outcome != GameOutcome.IN_PROGRESS:
             return PhysicsIntent()  # ввод игнорируется
 
-        # 1. Обработать факты прошлого кадра
-        self._apply_report(report, dt, is_landing_mode=(frame.vertical == VerticalIntent.LAND))
+        heli = self.state.helicopters.get(helicopter_id)
+        if heli is None or heli.config is None:
+            self._logger.uplog(
+                LogLevel.WARNING,
+                f"game_logic: no helicopter/config for id '{helicopter_id}'",
+            )
+            return PhysicsIntent()
 
-        # 2. Обновить таймер шторма
+        # 1. Обработать факты прошлого кадра
+        self._apply_report(
+            heli, report, dt,
+            is_landing_mode=(frame.vertical == VerticalIntent.LAND),
+        )
+
+        # 2. Обновить таймер шторма (мир — один на всех)
         self.state.storm_remaining = max(0.0, self.state.storm_remaining - dt)
         if self.state.storm_remaining <= 0.0 and self.state.outcome == GameOutcome.IN_PROGRESS:
             self._crash("storm_peak")
 
         # 3. Обновить топливо (расход в полёте)
-        heli = self.state.helicopter
         if not heli.is_landed:
-            heli.fuel = max(0.0, heli.fuel - self.state.config.fuel_burn_per_second * dt)
+            heli.fuel = max(0.0, heli.fuel - heli.config.fuel_burn_per_second * dt)
             if heli.fuel <= 0.0:
                 self._crash("out_of_fuel")
 
         # 4. Сформировать намерение
-        return self._make_intent(frame)
+        return self._make_intent(heli, frame)
 
     # ---------- обработка отчёта физики ----------
-    def _apply_report(self, report: PhysicsReport, dt: float, is_landing_mode: bool) -> None:
-        heli = self.state.helicopter
+    def _apply_report(self, heli: Helicopter, report: PhysicsReport,
+                      dt: float, is_landing_mode: bool) -> None:
         x, y, z = report.position_3d
         vx, vy, vz = report.velocity_3d
 
@@ -70,14 +83,14 @@ class GameLogic:
         water_level = self.map.water_level_at(x, y)
         if water_level is not None and z < water_level:
             self._crash("fell_into_water")
-            return 
+            return
         # Посадка / рельеф
-        self._check_landing(report, is_landing_mode)
+        self._check_landing(heli, report, is_landing_mode)
 
-    def _check_landing(self, report, is_landing_mode):
-        heli = self.state.helicopter
+    def _check_landing(self, heli: Helicopter, report, is_landing_mode):
         x, y, z = report.position_3d
-        cfg = self.state.config
+        cfg = heli.config
+        gear = cfg.landing_gear
 
         if not report.is_touching_ground:
             heli.is_landed = False
@@ -89,7 +102,11 @@ class GameLogic:
 
         pad = self.map.landing_pad_at(x, y)
         if pad is not None:
-            threshold = cfg.safe_landing_vertical_speed if is_landing_mode else cfg.hard_landing_vertical_speed
+            threshold = (
+                gear.safe_landing_vertical_speed
+                if is_landing_mode
+                else gear.hard_landing_vertical_speed
+            )
             if abs(vz_at_impact) > threshold:
                 self._crash("hard_landing_on_pad")
             else:
@@ -97,21 +114,26 @@ class GameLogic:
                 heli.ground_contact = pad.id
             return
 
-        slope, heights = self._compute_landing_slope(report)
-        if slope > cfg.landing_gear.max_landing_slope:
+        slope, heights = self._compute_landing_slope(heli, report)
+        if slope > gear.max_landing_slope:
             self._crash("landed_on_slope")
             return
-        threshold = cfg.safe_landing_vertical_speed if is_landing_mode else cfg.hard_landing_vertical_speed
+        threshold = (
+            gear.safe_landing_vertical_speed
+            if is_landing_mode
+            else gear.hard_landing_vertical_speed
+        )
         if abs(vz_at_impact) > threshold:
             self._crash("hard_landing_on_terrain")
             return
         heli.is_landed = True
         heli.ground_contact = "terrain"
 
-    def _compute_landing_slope(self, report: PhysicsReport) -> tuple[float, list[float]]:
+    def _compute_landing_slope(self, heli: Helicopter,
+                               report: PhysicsReport) -> tuple[float, list[float]]:
         x, y, _ = report.position_3d
         yaw = report.rotation_3d[0]
-        gear = self.state.config.landing_gear
+        gear = heli.config.landing_gear
         heights = []
         for lx, ly in gear.contact_points:
             wx = x + lx * math.cos(yaw) - ly * math.sin(yaw)
@@ -120,10 +142,9 @@ class GameLogic:
         return max(heights) - min(heights), heights
 
     # ---------- намерение ----------
-    # game/logic/game_logic.py
-    def _make_intent(self, frame: ActionFrame) -> PhysicsIntent:
-        heli = self.state.helicopter
-        cfg = self.state.config
+    def _make_intent(self, heli: Helicopter,
+                     frame: ActionFrame) -> PhysicsIntent:
+        cfg = heli.config
 
         if heli.is_landed:
             return PhysicsIntent(
@@ -138,7 +159,7 @@ class GameLogic:
 
         target_vz = None
         if frame.vertical == VerticalIntent.LAND:
-            target_vz = -cfg.landing_speed  # например, -1.5
+            target_vz = -cfg.landing_gear.landing_speed
 
         return PhysicsIntent(
             forward=frame.forward,
@@ -155,4 +176,3 @@ class GameLogic:
         if self.state.outcome == GameOutcome.IN_PROGRESS:
             self.state.outcome = GameOutcome.CRASHED
             self.state.crash_reason = reason
-
