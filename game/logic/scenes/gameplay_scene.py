@@ -1,11 +1,12 @@
 from scenario.transitions import TRANSITION_GAME_FINISHED
-from ..game_state import GameState, GameOutcome
+from ..game_state import GameState
 from ..game_logic import GameLogic
 from ...contracts.physics_report import PhysicsReport
 from ...contracts.input_state import InputState
 from ...contracts.camera_mode import CameraMode
 from ...output.i_output_adapter import IOutputAdapter
 from ...input.gameplay_input_mapper import GameplayInputMapper
+from ...objects.player import RoundState
 
 
 # --- HUD: пропорции (нормализованные координаты 0..1, y=0 — верх) ---
@@ -59,21 +60,19 @@ class GameplayScene:
         heli = self.state.local_helicopter()
         if heli is not None:
             heli.StateReset()
-        self.state.outcome = GameOutcome.IN_PROGRESS
-        self.state.crash_reason = ""
+        player = self.state.local_player()
+        if player is not None:
+            player.round_state = RoundState.IN_PROGRESS
         self.state.storm_remaining = cfg.storm_duration
-        # Сброс груза (закладка: сейчас пусто, но сбрасываем)
         self.state.scientists.clear()
         self.state.equipment.clear()
-        self.physics.reset(local_id)
+        self.physics.reset(local_id, self.start_pos)
         self.camera.reset()
         self.last_report = PhysicsReport(
             position_3d=self.start_pos,
             velocity_3d=(0.0, 0.0, 0.0),
             rotation_3d=(0.0, 0.0, 0.0),
         )
-        # Меш вертолёта уже положен сценой загрузки (LoadingGameplayScene)
-        # через output.set_helicopter_mesh(local_id, mesh).
 
     def exit(self) -> None:
         pass
@@ -91,7 +90,8 @@ class GameplayScene:
         mode = CameraMode.LOOK if frame.look_around else CameraMode.FLIGHT
         self.camera.update(self.last_report, mode)
 
-        if self.logic.state.outcome != GameOutcome.IN_PROGRESS:
+        player = self.state.local_player()
+        if player is not None and player.round_state != RoundState.IN_PROGRESS:
             return TRANSITION_GAME_FINISHED
         return None
 
@@ -118,13 +118,16 @@ class GameplayScene:
 
         x, y, z = self.last_report.position_3d
         vz = self.last_report.velocity_3d[2]
+        player = self.state.local_player()
+        round_name = player.round_state.name if player is not None else "?"
         lines = [
             f"HP: {heli.hp:.0f}/{cfg.max_hp:.0f}",
             f"Fuel: {heli.fuel:.0f}/{cfg.max_fuel:.0f}",
             f"Alt: {z:.1f}  Vz: {vz:.2f}",
             f"Slots: {self.state.slots_free(local_id)}",
             f"Storm: {self.state.storm_remaining:.0f}s",
-            f"Outcome: {self.state.outcome.name}",
+            f"State: {heli.state.name}",
+            f"Round: {round_name}",
         ]
         for i, line in enumerate(lines):
             output.draw_text(

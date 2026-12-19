@@ -8,10 +8,10 @@ class MenuInputMapper:
 
     def map(self, state: InputState) -> MenuAction:
         return MenuAction(
-            up=state.is_active(Intent.MENU_UP),
-            down=state.is_active(Intent.MENU_DOWN),
-            left=state.is_active(Intent.MENU_LEFT),
-            right=state.is_active(Intent.MENU_RIGHT),
-            select=state.is_active(Intent.MENU_SELECT),
-            back=state.is_active(Intent.MENU_BACK),
+            up=state.active(Intent.MENU_UP),
+            down=state.active(Intent.MENU_DOWN),
+            left=state.active(Intent.MENU_LEFT),
+            right=state.active(Intent.MENU_RIGHT),
+            select=state.active(Intent.MENU_SELECT),
+            back=state.active(Intent.MENU_BACK),
         )

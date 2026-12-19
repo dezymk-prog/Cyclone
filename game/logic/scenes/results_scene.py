@@ -1,7 +1,8 @@
-from ..game_state import GameState, GameOutcome, ScientistState, EquipmentState
+from ..game_state import GameState, ScientistState, EquipmentState
 from ...contracts.input_state import InputState
 from ...contracts.intent import Intent
 from ...output.i_output_adapter import IOutputAdapter
+from ...objects.player import RoundState
 from scenario.transitions import TRANSITION_CONTINUE_SELECTED
 
 
@@ -65,8 +66,11 @@ class ResultsScene:
     def render(self, output: IOutputAdapter, dt: float) -> None:
         output.begin_2d()
 
-        if self.state.outcome == GameOutcome.VICTORY:
+        player = self.state.local_player()
+        if player is not None and player.round_state == RoundState.WIN:
             title = "Победа!"
+        elif player is not None and player.round_state == RoundState.DRAW:
+            title = "Ничья"
         else:
             title = "Поражение"
         output.draw_text(TITLE_X, TITLE_Y, title, TITLE_SIZE, COLOR_TITLE)
@@ -82,7 +86,6 @@ class ResultsScene:
 
     def _build_lines(self) -> list[str]:
         s = self.state
-        heli = s.local_helicopter()
         scientists_total = len(s.scientists)
         scientists_delivered = sum(
             1 for x in s.scientists.values()
@@ -93,15 +96,17 @@ class ResultsScene:
             1 for x in s.equipment.values()
             if x.state == EquipmentState.DELIVERED
         )
+        heli = s.local_helicopter()
         lines = [
             f"Учёные: {scientists_delivered} / {scientists_total}",
             f"Оборудование: {equipment_delivered} / {equipment_total}",
-            f"HP: {heli.hp:.0f} / {heli.config.max_hp:.0f}",
-            f"Топливо: {heli.fuel:.0f} / {heli.config.max_fuel:.0f}",
-            f"До шторма: {s.storm_remaining:.0f} с",
         ]
-        if s.crash_reason:
-            lines.append(f"Причина: {s.crash_reason}")
+        if heli is not None and heli.config is not None:
+            lines.append(f"HP: {heli.hp:.0f} / {heli.config.max_hp:.0f}")
+            lines.append(f"Топливо: {heli.fuel:.0f} / {heli.config.max_fuel:.0f}")
+            if heli.crash_reason:
+                lines.append(f"Причина: {heli.crash_reason}")
+        lines.append(f"До шторма: {s.storm_remaining:.0f} с")
         return lines
 
     def _hit_button(self, px: float, py: float) -> bool:

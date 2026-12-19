@@ -5,7 +5,8 @@ from browser import window
 from ..contracts.physics_intent import PhysicsIntent
 from ..contracts.physics_report import PhysicsReport, ContactInfo, HelicopterWorldContact
 from ..contracts.action_frame import VerticalIntent
-from ..logic.game_config import GameConfig, HelicopterConfig
+from ..logic.game_config import GameConfig
+from ..objects.helicopter_config import HelicopterConfig
 
 
 BABYLON = window.BABYLON

@@ -1,10 +1,13 @@
 import math
 
 from ..contracts.action_frame import ActionFrame, VerticalIntent, WinchIntent
-from .game_config import GameConfig, HelicopterConfig
-from .game_state import (
-    GameState, GameOutcome, Helicopter, WinchState,
+from .game_config import GameConfig
+from .game_state import GameState
+from ..objects.helicopter import (
+    Helicopter, HelicopterState, FailureState, WinchState,
 )
+from ..objects.helicopter_config import HelicopterConfig
+from ..objects.player import RoundState
 from ..contracts.physics_intent import PhysicsIntent
 from ..contracts.physics_report import (
     PhysicsReport, HelicopterWorldContact, CargoWorldContact,
@@ -23,8 +26,9 @@ class GameLogic:
     # ---------- главный тик ----------
     def tick(self, helicopter_id: str, frame: ActionFrame,
              report: PhysicsReport, dt: float) -> PhysicsIntent:
-        if self.state.outcome != GameOutcome.IN_PROGRESS:
-            return PhysicsIntent()  # ввод игнорируется
+        player = self.state.local_player()
+        if player is not None and player.round_state != RoundState.IN_PROGRESS:
+            return PhysicsIntent()  # раунд окончен — ввод игнорируется
 
         heli = self.state.helicopters.get(helicopter_id)
         if heli is None or heli.config is None:
@@ -34,6 +38,9 @@ class GameLogic:
             )
             return PhysicsIntent()
 
+        if heli.state == HelicopterState.CRASHED:
+            return PhysicsIntent()  # разбился — ввод игнорируется
+
         # 1. Обработать факты прошлого кадра
         self._apply_report(
             heli, report, dt,
@@ -42,14 +49,14 @@ class GameLogic:
 
         # 2. Обновить таймер шторма (мир — один на всех)
         self.state.storm_remaining = max(0.0, self.state.storm_remaining - dt)
-        if self.state.storm_remaining <= 0.0 and self.state.outcome == GameOutcome.IN_PROGRESS:
-            self._crash("storm_peak")
+        if self.state.storm_remaining <= 0.0 and heli.state != HelicopterState.CRASHED:
+            self._fail(heli, FailureState.STORM_PEAK)
 
         # 3. Обновить топливо (расход в полёте)
-        if not heli.is_landed:
+        if heli.state != HelicopterState.CRASHED and not heli.is_landed:
             heli.fuel = max(0.0, heli.fuel - heli.config.fuel_burn_per_second * dt)
             if heli.fuel <= 0.0:
-                self._crash("out_of_fuel")
+                self._fail(heli, FailureState.OUT_OF_FUEL)
 
         # 4. Сформировать намерение
         return self._make_intent(heli, frame)
@@ -60,20 +67,18 @@ class GameLogic:
         x, y, z = report.position_3d
         vx, vy, vz = report.velocity_3d
 
-        # Обновить 2D-позицию (проекция)
         heli.map_position = (x, y)
         heli.rotation = report.rotation_3d
 
-        # События: препятствия и груз
         for ev in report.events:
             if isinstance(ev, HelicopterWorldContact):
-                self._crash(f"hit_{ev.contact.obstacle_type}")
+                self._crash(heli, f"hit_{ev.contact.obstacle_type}")
                 return
             if isinstance(ev, CargoWorldContact):
-                self._crash(f"cargo_hit_{ev.contact.obstacle_type}")
+                self._crash(heli, f"cargo_hit_{ev.contact.obstacle_type}")
                 return
             if isinstance(ev, HelicopterCargoContact):
-                self._crash("cargo_hit_helicopter")
+                self._crash(heli, "cargo_hit_helicopter")
                 return
             if isinstance(ev, CargoAttachFailed):
                 heli.winch_state = WinchState.LOWERED
@@ -82,7 +87,7 @@ class GameLogic:
         # Озеро выше уровня моря
         water_level = self.map.water_level_at(x, y)
         if water_level is not None and z < water_level:
-            self._crash("fell_into_water")
+            self._crash(heli, "fell_into_water")
             return
         # Посадка / рельеф
         self._check_landing(heli, report, is_landing_mode)
@@ -93,11 +98,11 @@ class GameLogic:
         gear = cfg.landing_gear
 
         if not report.is_touching_ground:
-            heli.is_landed = False
+            if heli.state == HelicopterState.LANDED:
+                heli.state = HelicopterState.FLYING
             heli.ground_contact = None
             return
 
-        # Используем impact_vertical_speed, а не текущую vz (она уже 0)
         vz_at_impact = report.impact_vertical_speed
 
         pad = self.map.landing_pad_at(x, y)
@@ -108,15 +113,15 @@ class GameLogic:
                 else gear.hard_landing_vertical_speed
             )
             if abs(vz_at_impact) > threshold:
-                self._crash("hard_landing_on_pad")
+                self._crash(heli, "hard_landing_on_pad")
             else:
-                heli.is_landed = True
+                heli.state = HelicopterState.LANDED
                 heli.ground_contact = pad.id
             return
 
         slope, heights = self._compute_landing_slope(heli, report)
         if slope > gear.max_landing_slope:
-            self._crash("landed_on_slope")
+            self._crash(heli, "landed_on_slope")
             return
         threshold = (
             gear.safe_landing_vertical_speed
@@ -124,9 +129,9 @@ class GameLogic:
             else gear.hard_landing_vertical_speed
         )
         if abs(vz_at_impact) > threshold:
-            self._crash("hard_landing_on_terrain")
+            self._crash(heli, "hard_landing_on_terrain")
             return
-        heli.is_landed = True
+        heli.state = HelicopterState.LANDED
         heli.ground_contact = "terrain"
 
     def _compute_landing_slope(self, heli: Helicopter,
@@ -153,7 +158,7 @@ class GameLogic:
                 yaw=0.0,
                 vertical=frame.vertical,
                 is_landing_mode=(frame.vertical == VerticalIntent.LAND),
-                target_vertical_speed=None,  # на земле цель не нужна
+                target_vertical_speed=None,
                 winch=frame.winch,
             )
 
@@ -171,8 +176,22 @@ class GameLogic:
             winch=frame.winch,
         )
 
+    # ---------- отказ (потеря тяги/управления) ----------
+    def _fail(self, heli: Helicopter, failure: FailureState) -> None:
+        if heli.state in (HelicopterState.FLYING, HelicopterState.LANDED):
+            heli.state = HelicopterState.FALLING
+        if heli.failure == FailureState.NONE:
+            heli.failure = failure
+
     # ---------- крушение ----------
-    def _crash(self, reason: str) -> None:
-        if self.state.outcome == GameOutcome.IN_PROGRESS:
-            self.state.outcome = GameOutcome.CRASHED
-            self.state.crash_reason = reason
+    def _crash(self, heli: Helicopter, reason: str) -> None:
+        if heli.state == HelicopterState.CRASHED:
+            return
+        heli.state = HelicopterState.CRASHED
+        heli.crash_reason = reason
+        # Закладка на мультиплеер: при крушении вертолёта раунд для игрока
+        # не заканчивается сразу — только по окончанию раунда.
+        # В синглплеере игрок один — сразу поражение.
+        player = self.state.local_player()
+        if player is not None:
+            player.round_state = RoundState.LOSE

@@ -5,9 +5,10 @@ from scenario.transitions import (
 )
 from uplog.log_level import LogLevel
 from ...output.i_output_adapter import IOutputAdapter
-from ...logic.game_state import GameState, Helicopter
-from ...logic.game_config import HelicopterConfig, GameConfig, CameraConfig
-
+from ...logic.game_state import GameState
+from ...logic.game_config import GameConfig, CameraConfig
+from ...objects.helicopter import Helicopter
+from ...objects.helicopter_config import HelicopterConfig
 
 TITLE_X = 0.5
 TITLE_Y = 0.40

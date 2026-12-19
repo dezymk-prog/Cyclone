@@ -2,15 +2,9 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Optional
 
-from .game_config import GameConfig, HelicopterConfig
-
-
-class GameOutcome(Enum):
-    IN_PROGRESS = auto()
-    VICTORY = auto()
-    CRASHED = auto()
-    OUT_OF_FUEL = auto()
-    STORM_PEAK_REACHED = auto()
+from .game_config import GameConfig
+from ..objects.helicopter import Helicopter
+from ..objects.player import Player, RoundState
 
 
 class ScientistState(Enum):
@@ -25,47 +19,6 @@ class EquipmentState(Enum):
     ON_HOOK = auto()
     ON_BOARD = auto()
     DELIVERED = auto()
-
-
-class WinchState(Enum):
-    RETRACTED = auto()
-    LOWERING = auto()
-    LOWERED = auto()
-    ATTACHED = auto()
-    RAISING = auto()
-
-
-@dataclass
-class Helicopter:
-    config: Optional[HelicopterConfig] = None
-    map_position: tuple[float, float] = (0.0, 0.0)
-    rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    hp: float = 0.0
-    fuel: float = 0.0
-    winch_state: WinchState = WinchState.RETRACTED
-    winch_length: float = 0.0
-    cargo_attached_id: Optional[str] = None
-    is_landed: bool = False
-    is_landing_mode: bool = False
-    control_disturbed: bool = False
-    ground_contact: Optional[str] = None
-
-    def ConfigSet(self, config: HelicopterConfig) -> None:
-        self.config = config
-
-    def StateReset(self) -> None:
-        if self.config is not None:
-            self.hp = self.config.max_hp
-            self.fuel = self.config.max_fuel
-        self.map_position = (0.0, 0.0)
-        self.rotation = (0.0, 0.0, 0.0)
-        self.winch_state = WinchState.RETRACTED
-        self.winch_length = 0.0
-        self.cargo_attached_id = None
-        self.is_landed = False
-        self.is_landing_mode = False
-        self.control_disturbed = False
-        self.ground_contact = None
 
 
 @dataclass
@@ -89,17 +42,26 @@ class Equipment:
 class GameState:
     config: GameConfig
     helicopters: dict[str, Helicopter] = field(default_factory=dict)
+    players: dict[str, Player] = field(default_factory=dict)
     local_id: str = "local"
     scientists: dict[str, Scientist] = field(default_factory=dict)
     equipment: dict[str, Equipment] = field(default_factory=dict)
     storm_remaining: float = 0.0
-    outcome: GameOutcome = GameOutcome.IN_PROGRESS
-    crash_reason: str = ""
+
+    def __post_init__(self) -> None:
+        # В синглплеере — единственный локальный игрок.
+        # Закладка на мультиплеер: игроки добавляются по мере подключения.
+        if self.local_id not in self.players:
+            self.players[self.local_id] = Player(id=self.local_id)
 
     def local_helicopter(self) -> Optional[Helicopter]:
         """Вертолёт локального игрока при мультиплеерной игре,
         или единственный при синглплеере."""
         return self.helicopters.get(self.local_id)
+
+    def local_player(self) -> Optional[Player]:
+        """Игрок локального устройства (в синглплеере — единственный)."""
+        return self.players.get(self.local_id)
 
     def slots_used(self, helicopter_id: str) -> int:
         used = sum(
