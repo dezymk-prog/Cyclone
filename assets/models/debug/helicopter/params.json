@@ -11,10 +11,10 @@
   "yaw_speed": 1.5,
   "landing_speed": 1.5,
   "landing_speed_tolerance": 0.2,
+  "landing_descend_factor": 0.5,
   "safe_landing_vertical_speed": 2.5,
   "hard_landing_vertical_speed": 4.0,
   "contact_points": [[0.0, 1.5], [-1.0, -1.0], [1.0, -1.0]],
   "max_landing_slope": 0.15,
-  "landing_epsilon": 0.15,
-  "landing_descend_factor": 0.5
+  "landing_epsilon": 0.15
 }

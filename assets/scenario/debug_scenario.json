@@ -14,22 +14,27 @@
         "settings_selected": "main_menu",
         "quit_selected": "main_menu"
       },
-      "_comment": "Настройки и Выход пока ведут в main_menu (заглушка). SettingsScene не реализована, выход из игры не реализован."
+      "_comment": "Настройки и Выход пока ведут в main_menu (заглушка)."
     },
     "loading_gameplay": {
       "title": "Загрузка...",
       "duration": 1.5,
-      "items": [],
-      "assets": [
-        {"path": "assets/models/helicopter/base_model.glb", "type": "model"}
+      "world": "assets/worlds/debug_world.json",
+      "helicopters": [
+        {
+          "id": "local",
+          "model": "assets/models/debug/helicopter/base_model.glb",
+          "params": "assets/models/debug/helicopter/params.json"
+        }
       ],
       "transitions": {
         "loading_done": "gameplay",
         "loading_failed": "main_menu"
       },
-      "_comment": "type='model' пока игнорируется _build_assets. loading_failed ведёт в main_menu, но сообщение игроку не показывается."
+      "_comment": "helicopters — список моделей для отрисовки. Сейчас один (local); закладка на мультиплеер: сервер пришлёт список вертолётов."
     },
     "gameplay": {
+      "start_pos": [0.0, 0.0, 6.0],
       "items": [
         {"label": "Продолжить", "event": "resume"},
         {"label": "Настройки", "event": "settings"},
@@ -41,7 +46,7 @@
         "settings": "main_menu",
         "quit_to_menu": "main_menu"
       },
-      "_comment": "items и transitions resume/settings/quit_to_menu — задел на паузу (Esc). Сейчас GameplayScene возвращает только game_finished."
+      "_comment": "start_pos — стартовая позиция вертолёта (x, y, z)."
     },
     "loading_results": {
       "title": "Обработка...",
@@ -49,8 +54,7 @@
       "items": [],
       "transitions": {
         "loading_done": "results"
-      },
-      "_comment": "assets нет — ресурсов для results не требуется."
+      }
     },
     "results": {
       "items": [
@@ -58,9 +62,8 @@
       ],
       "transitions": {
         "continue_selected": "main_menu"
-      },
-      "_comment": "ResultsScene не использует items (использует _hit_button/MENU_SELECT). items — задел на перевод results на items, как main_menu."
+      }
     }
   },
-  "_comment": "Отладочный сценарий (версия 0.1). Поле _comment — для человека, игра его игнорирует. Может быть на любом уровне."
+  "_comment": "Отладочный сценарий (версия 0.1)."
 }
