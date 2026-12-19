@@ -30,6 +30,7 @@ class Scenario:
         self._valid = True
 
     # ---------- валидация ----------
+    # ---------- валидация ----------
     def _validate(self) -> None:
         known_scenes = {v for k, v in vars(S).items() if k.startswith("SCENE_")}
         known_transitions = {
@@ -48,12 +49,18 @@ class Scenario:
                 f"scenario: initial scene '{self._initial}' not in scenes"
             )
 
-        # 3. проверка всех сцен и всех переходов
+        # 3. выбранная сцена должна быть из scenes.py (иначе её не создать)
+        if self._initial not in known_scenes:
+            raise ValueError(
+                f"scenario: initial scene '{self._initial}' not in scenes"
+            )
+
+        # 4. проверка всех сцен и всех переходов
         for name, scene_data in self._scenes.items():
             if name not in known_scenes:
                 self._logger.uplog(
                     LogLevel.WARNING,
-                    f"scenario: scene '{name}' not in scenes.py (ignored)",
+                    f"scenario: scene '{name}' not in scenes (ignored)",
                 )
             if not isinstance(scene_data, dict):
                 raise ValueError(f"scenario: scene '{name}' is not a dict")
