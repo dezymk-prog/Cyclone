@@ -41,6 +41,7 @@ class LoadingResultsScene:
     def render(self, output: IOutputAdapter, dt: float) -> None:
         progress = min(1.0, self._elapsed / self.duration)
         output.begin_2d()
-        output.draw_text(TITLE_X, TITLE_Y, self.title, TITLE_SIZE, COLOR_TITLE)
+        output.draw_text(TITLE_X, TITLE_Y, self.title, TITLE_SIZE,
+                         COLOR_TITLE, align="center")
         output.draw_progress_bar(BAR_X, BAR_Y, BAR_W, BAR_H, progress, COLOR_BAR)
         output.end_2d()

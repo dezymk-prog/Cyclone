@@ -111,8 +111,6 @@ class BabylonOutput(IOutputAdapter):
                         reports: dict[str, PhysicsReport]) -> None:
         self._set_3d_visible(True)
         self._clear_2d()
-        # Закладка на мультиплеер: reports придут по всем вертолётам.
-        # Сейчас в reports один элемент (local_id).
         for helicopter_id, report in reports.items():
             self._sync_one(helicopter_id, report)
 
@@ -129,18 +127,23 @@ class BabylonOutput(IOutputAdapter):
             self._ui.removeControl(el)
         self._ui_elements.clear()
 
-    def draw_text(self, x: float, y: float, text: str, size: float, color) -> None:
-        sw = window.innerWidth
+    def draw_text(self, x: float, y: float, text: str, size: float, color,
+                  align: str = "left") -> None:
         sh = window.innerHeight
         px_y = int(y * sh)
         px_size = int(size * sh)
         css_color = self._color_to_css(color)
 
-        if abs(x - 0.5) < 0.001:
+        if align == "center":
             el = window.createGuiText(
                 self._ui, text, 0, px_y, px_size, css_color, "center"
             )
+        elif align == "right":
+            el = window.createGuiText(
+                self._ui, text, 0, px_y, px_size, css_color, "right"
+            )
         else:
+            sw = window.innerWidth
             px_x = int(x * sw)
             el = window.createGuiText(
                 self._ui, text, px_x, px_y, px_size, css_color, "left"

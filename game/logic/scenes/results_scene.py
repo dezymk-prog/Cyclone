@@ -73,14 +73,17 @@ class ResultsScene:
             title = "Ничья"
         else:
             title = "Поражение"
-        output.draw_text(TITLE_X, TITLE_Y, title, TITLE_SIZE, COLOR_TITLE)
+        output.draw_text(TITLE_X, TITLE_Y, title, TITLE_SIZE,
+                         COLOR_TITLE, align="center")
 
         lines = self._build_lines()
         for i, line in enumerate(lines):
             y = LINE_TOP_Y + i * LINE_STEP_Y
-            output.draw_text(LINE_X, y, line, LINE_SIZE, COLOR_TEXT)
+            output.draw_text(LINE_X, y, line, LINE_SIZE,
+                             COLOR_TEXT, align="center")
 
-        output.draw_text(BUTTON_X, BUTTON_Y, "В меню", BUTTON_SIZE, COLOR_BUTTON)
+        output.draw_text(BUTTON_X, BUTTON_Y, "В меню", BUTTON_SIZE,
+                         COLOR_BUTTON, align="center")
 
         output.end_2d()
 

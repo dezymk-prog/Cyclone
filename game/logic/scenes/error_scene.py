@@ -36,15 +36,16 @@ class ErrorScene:
 
     def render(self, output: IOutputAdapter, dt: float) -> None:
         output.begin_2d()
-        output.draw_text(TITLE_X, TITLE_Y, "Ошибка сценария", TITLE_SIZE, COLOR_TITLE)
+        output.draw_text(TITLE_X, TITLE_Y, "Ошибка сценария", TITLE_SIZE,
+                         COLOR_TITLE, align="center")
         lines = self._wrap_lines(self.message)
         for i, line in enumerate(lines):
             output.draw_text(
                 TEXT_X, TEXT_TOP_Y + i * TEXT_STEP_Y,
-                line, TEXT_SIZE, COLOR_TEXT,
+                line, TEXT_SIZE, COLOR_TEXT, align="center",
             )
         output.end_2d()
-
+        
     @staticmethod
     def _wrap_lines(message: str, max_len: int = 60) -> list[str]:
         words = message.split()

@@ -13,12 +13,14 @@ class IOutputAdapter(Protocol):
                         reports: dict[str, PhysicsReport]) -> None:
         """reports — по всем вертолётам (id → PhysicsReport).
         Сейчас один (local_id); закладка на мультиплеер: сервер пришлёт
-        отчёты всех вертолётов."""
+        отчёты всех вертолётов. Отвечает за 3D и очистку 2D-слоя;
+        HUD рисуется сценой через draw_* поверх (без begin_2d)."""
         ...
 
-    # --- 2D-слой (меню, загрузка, результаты, HUD) ---
+    # --- 2D-слой (меню, загрузка, результаты, ошибка) ---
     def begin_2d(self) -> None:
-        """Начать 2D-изображение: очистить 2D-слой."""
+        """Начать 2D-изображение: скрыть 3D и очистить 2D-слой.
+        Для 2D-сцен (меню/загрузка/результаты/ошибка)."""
         ...
 
     def end_2d(self) -> None:
@@ -28,8 +30,10 @@ class IOutputAdapter(Protocol):
     def draw_text(
         self, x: float, y: float, text: str,
         size: float, color: tuple[float, float, float, float],
+        align: str = "left",
     ) -> None:
-        """Текст в нормализованных координатах (0..1): x — слева направо, y — сверху вниз."""
+        """Текст в нормализованных координатах (0..1): x — слева направо,
+        y — сверху вниз. align: 'left' | 'center' | 'right'."""
         ...
 
     def draw_rect(

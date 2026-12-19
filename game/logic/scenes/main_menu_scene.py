@@ -68,11 +68,13 @@ class MainMenuScene:
 
     def render(self, output: IOutputAdapter, dt: float) -> None:
         output.begin_2d()
-        output.draw_text(TITLE_X, TITLE_Y, self.title, TITLE_SIZE, COLOR_TITLE)
+        output.draw_text(TITLE_X, TITLE_Y, self.title, TITLE_SIZE,
+                         COLOR_TITLE, align="center")
         for i, item in enumerate(self.items):
             y = ITEMS_TOP_Y + i * ITEMS_STEP_Y
             color = COLOR_SELECTED if i == self.selected else COLOR_NORMAL
-            output.draw_text(ITEMS_X, y, item["label"], ITEMS_SIZE, color)
+            output.draw_text(ITEMS_X, y, item["label"], ITEMS_SIZE,
+                             color, align="center")
         output.end_2d()
 
     def _hit_test(self, py: float) -> int | None:

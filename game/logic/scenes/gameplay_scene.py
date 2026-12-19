@@ -15,10 +15,11 @@ HP_BAR_Y = 0.03
 HP_BAR_W = 0.40
 HP_BAR_H = 0.02
 
-FUEL_BAR_X = 0.95
-FUEL_BAR_Y = 0.10
 FUEL_BAR_W = 0.02
 FUEL_BAR_H = 0.40
+FUEL_BAR_RIGHT_MARGIN = 0.03
+FUEL_BAR_Y = 0.10
+FUEL_BAR_X = 1.0 - FUEL_BAR_RIGHT_MARGIN - FUEL_BAR_W   # правый край у края с отступом
 
 TEXT_X = 0.05
 TEXT_TOP_Y = 0.08
@@ -28,6 +29,7 @@ TEXT_SIZE = 0.025
 COLOR_HP = (0.3, 0.8, 0.3, 1.0)
 COLOR_FUEL = (0.3, 0.6, 0.9, 1.0)
 COLOR_TEXT = (0.9, 0.9, 0.9, 1.0)
+COLOR_BAR_BG = (0.2, 0.2, 0.2, 1.0)
 
 
 class GameplayScene:
@@ -109,11 +111,11 @@ class GameplayScene:
         cfg = heli.config
 
         hp_ratio = max(0.0, min(1.0, heli.hp / cfg.max_hp))
-        output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W, HP_BAR_H, (0.2, 0.2, 0.2, 1.0))
+        output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W, HP_BAR_H, COLOR_BAR_BG)
         output.draw_rect(HP_BAR_X, HP_BAR_Y, HP_BAR_W * hp_ratio, HP_BAR_H, COLOR_HP)
 
         fuel_ratio = max(0.0, min(1.0, heli.fuel / cfg.max_fuel))
-        output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H, (0.2, 0.2, 0.2, 1.0))
+        output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H, COLOR_BAR_BG)
         output.draw_rect(FUEL_BAR_X, FUEL_BAR_Y, FUEL_BAR_W, FUEL_BAR_H * fuel_ratio, COLOR_FUEL)
 
         x, y, z = self.last_report.position_3d
@@ -132,5 +134,5 @@ class GameplayScene:
         for i, line in enumerate(lines):
             output.draw_text(
                 TEXT_X, TEXT_TOP_Y + i * TEXT_STEP_Y,
-                line, TEXT_SIZE, COLOR_TEXT,
+                line, TEXT_SIZE, COLOR_TEXT, align="left",
             )
