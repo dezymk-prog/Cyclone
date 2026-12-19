@@ -19,21 +19,10 @@ class BabylonOutput(IOutputAdapter):
         self._map_meshes = []
         self._build_map_meshes()
 
-        # --- 3D: вертолёт (пирамида; позже — модель) ---
-        self.heli_mesh = BABYLON.MeshBuilder.CreateCylinder(
-            "heli",
-            {
-                "diameterBottom": 2.0,
-                "diameterTop": 0.0,
-                "height": 3.0,
-                "tessellation": 4,
-            },
-            scene,
-        )
-        self.heli_mesh.rotation.x = math.pi / 2
-        mat = BABYLON.StandardMaterial.new("heliMat", scene)
-        mat.diffuseColor = BABYLON.Color3.new(0.2, 0.6, 0.9)
-        self.heli_mesh.material = mat
+        # --- 3D: вертолёты (dict[id, mesh]) ---
+        # Сейчас — один (local_id). Закладка на мультиплеер: сцена загрузки
+        # положит сюда меши всех вертолётов (локального и других игроков).
+        self._heli_meshes: dict[str, object] = {}
 
         # 3D-меши по умолчанию скрыты — показываются в render_gameplay
         self._set_3d_visible(False)
@@ -86,19 +75,46 @@ class BabylonOutput(IOutputAdapter):
     def _set_3d_visible(self, visible: bool) -> None:
         for m in self._map_meshes:
             m.isVisible = visible
-        self.heli_mesh.isVisible = visible
+        for m in self._heli_meshes.values():
+            m.isVisible = visible
 
-    def sync(self, report: PhysicsReport) -> None:
+    def _make_fallback_mesh(self, helicopter_id: str):
+        """Аварийная пирамида: используется, только если модель не загружена.
+        В норме меш приходит из сцены загрузки через set_helicopter_mesh(id, mesh)."""
+        mesh = BABYLON.MeshBuilder.CreateCylinder(
+            f"heli_{helicopter_id}",
+            {
+                "diameterBottom": 2.0,
+                "diameterTop": 0.0,
+                "height": 3.0,
+                "tessellation": 4,
+            },
+            self.scene,
+        )
+        mesh.rotation.x = math.pi / 2
+        mat = BABYLON.StandardMaterial.new(f"heliMat_{helicopter_id}", self.scene)
+        mat.diffuseColor = BABYLON.Color3.new(0.2, 0.6, 0.9)
+        mesh.material = mat
+        return mesh
+
+    def _sync_one(self, helicopter_id: str, report: PhysicsReport) -> None:
+        mesh = self._heli_meshes.get(helicopter_id)
+        if mesh is None:
+            mesh = self._make_fallback_mesh(helicopter_id)
+            self._heli_meshes[helicopter_id] = mesh
         x, y, z = report.position_3d
-        self.heli_mesh.position = BABYLON.Vector3.new(x, z, y)
-        yaw = report.rotation_3d[0]
-        self.heli_mesh.rotation.y = yaw
+        mesh.position = BABYLON.Vector3.new(x, z, y)
+        mesh.rotation.y = report.rotation_3d[0]
 
     # ---------- IOutputAdapter: 3D ----------
-    def render_gameplay(self, state: GameState, report: PhysicsReport) -> None:
+    def render_gameplay(self, state: GameState,
+                        reports: dict[str, PhysicsReport]) -> None:
         self._set_3d_visible(True)
         self._clear_2d()
-        self.sync(report)
+        # Закладка на мультиплеер: reports придут по всем вертолётам.
+        # Сейчас в reports один элемент (local_id).
+        for helicopter_id, report in reports.items():
+            self._sync_one(helicopter_id, report)
 
     # ---------- IOutputAdapter: 2D (Babylon GUI) ----------
     def begin_2d(self) -> None:
@@ -121,12 +137,10 @@ class BabylonOutput(IOutputAdapter):
         css_color = self._color_to_css(color)
 
         if abs(x - 0.5) < 0.001:
-            # Центрированный текст (заголовки, пункты меню)
             el = window.createGuiText(
                 self._ui, text, 0, px_y, px_size, css_color, "center"
             )
         else:
-            # Текст от левого края (HUD)
             px_x = int(x * sw)
             el = window.createGuiText(
                 self._ui, text, px_x, px_y, px_size, css_color, "left"
@@ -155,11 +169,11 @@ class BabylonOutput(IOutputAdapter):
         r, g, b, a = color
         return f"rgba({int(r*255)},{int(g*255)},{int(b*255)},{a})"
 
-    def set_helicopter_mesh(self, mesh) -> None:
-        """Заменить процедурную пирамиду на загруженную модель."""
-        if self.heli_mesh is not None:
-            self.heli_mesh.dispose()
-        self.heli_mesh = mesh
-        # при необходимости: масштаб/поворот
-        # self.heli_mesh.scaling = BABYLON.Vector3.new(1, 1, 1)
-        # self.heli_mesh.rotation.y = math.pi
+    def set_helicopter_mesh(self, helicopter_id: str, mesh) -> None:
+        """Положить/заменить меш вертолёта по id.
+        Закладка на мультиплеер: сцена загрузки вызовет для каждого
+        вертолёта (локального и других игроков)."""
+        old = self._heli_meshes.get(helicopter_id)
+        if old is not None:
+            old.dispose()
+        self._heli_meshes[helicopter_id] = mesh

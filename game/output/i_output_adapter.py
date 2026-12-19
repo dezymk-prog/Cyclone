@@ -9,7 +9,11 @@ class IOutputAdapter(Protocol):
     адаптер решает, как его отобразить (2D-плоскость поверх 3D, HTML-оверлей и т.п.)."""
 
     # --- 3D-сцена (геймплей) ---
-    def render_gameplay(self, state: GameState, report: PhysicsReport) -> None:
+    def render_gameplay(self, state: GameState,
+                        reports: dict[str, PhysicsReport]) -> None:
+        """reports — по всем вертолётам (id → PhysicsReport).
+        Сейчас один (local_id); закладка на мультиплеер: сервер пришлёт
+        отчёты всех вертолётов."""
         ...
 
     # --- 2D-слой (меню, загрузка, результаты, HUD) ---
