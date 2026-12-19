@@ -9,9 +9,10 @@ from scenario.scenes import (
 )
 
 from loaders.asset_manager import AssetManager
+from loaders.json_asset_loader import JsonAssetLoader
 from game.map.test_map import build_test_map
-from game.logic.game_config import GameConfig
-from game.logic.game_state import GameState, Helicopter
+from game.logic.game_config import GameConfig, CameraConfig
+from game.logic.game_state import GameState
 from game.logic.game_logic import GameLogic
 from game.input.input_config import default_game_input_config, default_menu_input_config
 from game.input.input_state_builder import InputStateBuilder
@@ -49,18 +50,28 @@ def show_error_on_overlay(message: str) -> None:
         )
 
 
-def _build_assets(scene, assets_data: list[dict]) -> dict:
+def _babylon_loader_from_path(scene, path: str) -> BabylonAssetLoader:
+    """Разобрать путь .glb на root_url/file_name для BabylonAssetLoader."""
+    root_url, file_name = path.rsplit("/", 1)
+    return BabylonAssetLoader(scene, "", root_url + "/", file_name)
+
+
+def _build_loaders(scene, helicopters: list[dict], world_path: str) -> dict:
+    """Собрать лоадеры по описаниям: модели (glb), params.json, world.json."""
     loaders = {}
-    for item in assets_data:
-        path = item["path"]
-        loaders[path] = BabylonAssetLoader(
-            scene, "", "assets/models/helicopter/", "base_model.glb"
-        )
+    for h in helicopters:
+        if h.get("model"):
+            loaders[h["model"]] = _babylon_loader_from_path(scene, h["model"])
+        if h.get("params"):
+            loaders[h["params"]] = JsonAssetLoader(h["params"])
+    if world_path:
+        loaders[world_path] = JsonAssetLoader(world_path)
     return loaders
 
 
 def _build_scenes(scenario, state, logic, physics, camera_controller,
-                  gameplay_mapper, last_report, asset_manager, output) -> dict:
+                  gameplay_mapper, last_report, asset_manager, output,
+                  logger) -> dict:
     scenes = {}
     for name, data in scenario.scenes.items():
         if name == SCENE_MAIN_MENU:
@@ -69,19 +80,33 @@ def _build_scenes(scenario, state, logic, physics, camera_controller,
                 title=data.get("title", "Меню"),
             )
         elif name == SCENE_LOADING_GAMEPLAY:
-            assets = _build_assets(output.scene, data.get("assets", []))
+            helicopters = data.get("helicopters", [])
+            world_path = data.get("world", "")
+            loaders = _build_loaders(output.scene, helicopters, world_path)
             scenes[name] = LoadingGameplayScene(
                 asset_manager=asset_manager,
-                assets=assets,
+                loaders=loaders,
+                helicopters=helicopters,
+                world_path=world_path,
+                state=state,
+                output=output,
+                camera=camera_controller,
+                logger=logger,
                 duration=data.get("duration", 1.5),
                 title=data.get("title", "Загрузка..."),
             )
         elif name == SCENE_GAMEPLAY:
+            start_pos = tuple(data.get("start_pos", (0.0, 0.0, 6.0)))
+            start_report = PhysicsReport(
+                position_3d=start_pos,
+                velocity_3d=(0.0, 0.0, 0.0),
+                rotation_3d=(0.0, 0.0, 0.0),
+            )
             scenes[name] = GameplayScene(
                 state=state, logic=logic, physics=physics,
                 camera_controller=camera_controller,
-                mapper=gameplay_mapper, start_report=last_report,
-                asset_manager=asset_manager, output=output,
+                mapper=gameplay_mapper, start_report=start_report,
+                start_pos=start_pos, output=output,
             )
         elif name == SCENE_LOADING_RESULTS:
             scenes[name] = LoadingResultsScene(
@@ -115,12 +140,8 @@ def start(scenario, logger) -> None:
 
     world_map = build_test_map()
     config = GameConfig()
-    state = GameState(
-        config=config,
-        helicopter=Helicopter(hp=config.max_hp, fuel=config.max_fuel),
-        storm_remaining=config.storm_duration,
-    )
-    logic = GameLogic(state, world_map)
+    state = GameState(config=config)
+    logic = GameLogic(state, world_map, logger)
 
     input_source = WebInputSource()
     state_builder = InputStateBuilder()
@@ -128,9 +149,11 @@ def start(scenario, logger) -> None:
     game_input_config = default_game_input_config()
     menu_input_config = default_menu_input_config()
 
-    physics = BabylonPhysics(world_map, config.landing_gear, start_pos=(0.0, 0.0, 6.0))
+    physics = BabylonPhysics(world_map, config, start_pos=(0.0, 0.0, 6.0))
     output = BabylonOutput(scene, state, world_map)
-    camera_controller = WebCameraController(scene, canvas)
+    camera_controller = WebCameraController(
+        scene, canvas, CameraConfig.ConfigDefault()
+    )
 
     asset_manager = AssetManager()
 
@@ -142,7 +165,7 @@ def start(scenario, logger) -> None:
 
     scenes = _build_scenes(
         scenario, state, logic, physics, camera_controller,
-        gameplay_mapper, last_report, asset_manager, output,
+        gameplay_mapper, last_report, asset_manager, output, logger,
     )
     scene_manager = GameSceneManager(scenes, scenario, asset_manager, logger)
 

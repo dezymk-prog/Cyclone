@@ -85,7 +85,7 @@ class LoadingGameplayScene:
                 f"loading_gameplay: world not loaded: {self.world_path}",
             )
         else:
-            self.state.config = GameConfig.ConfigLoad(world)
+            self.state.config.ConfigLoad(world)
             if "camera" in world:
                 camera_config = CameraConfig.ConfigLoad(world["camera"])
                 self.camera.CameraConfigSet(camera_config)

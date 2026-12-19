@@ -29,7 +29,7 @@ class CameraConfig:
             radius_min=10.0,
             radius_max=100.0,
         )
-    
+
 
 @dataclass(frozen=True)
 class LandingGearConfig:
@@ -84,7 +84,7 @@ class HelicopterConfig:
 
 class GameConfig:
     """Параметры мира/игры. Всё, что про вертолёт, — в HelicopterConfig.
-    Заполняется из данных, загруженных в loading_gameplay."""
+    Создаётся пустым, заполняется из данных в loading_gameplay."""
 
     def __init__(self) -> None:
         self.gravity: float = 0.0
@@ -92,11 +92,8 @@ class GameConfig:
         self.sink_speed: float = 0.0
         self.storm_duration: float = 0.0
 
-    @classmethod
-    def ConfigLoad(cls, data: dict) -> "GameConfig":
-        cfg = cls()
-        cfg.gravity = data["gravity"]
-        cfg.drag = data["drag"]
-        cfg.sink_speed = data["sink_speed"]
-        cfg.storm_duration = data["storm_duration"]
-        return cfg
+    def ConfigLoad(self, data: dict) -> None:
+        self.gravity = data["gravity"]
+        self.drag = data["drag"]
+        self.sink_speed = data["sink_speed"]
+        self.storm_duration = data["storm_duration"]
