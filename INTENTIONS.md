@@ -46,13 +46,12 @@
 
 ## HUD и вывод
 
-- [ ] **`draw_text` — убрать хак с `x == 0.5`.**
-  Причина: сейчас выравнивание по `x == 0.5` (центр) или иначе (левый край).
-  Где: `IOutputAdapter.draw_text` (добавить `align`), `BabylonOutput.draw_text`.
+- [ ] **`draw_text` — `align` уже добавлен.**
+  Сделано: `align="left"|"center"|"right"` в `IOutputAdapter`/`BabylonOutput`,
+  хак `x == 0.5` убран.
 
 - [ ] **`draw_rect` — прижатие к правому краю.**
-  Причина: `FUEL_BAR_X = 0.95`, правый край в `0.97 * width`.
-  Где: `BabylonOutput.draw_rect`, `GameplayScene._render_hud`.
+  Сделано: в HUD топливо прижато (`FUEL_BAR_X = 1.0 - margin - w`).
 
 - [ ] **Графический HUD на Canvas.**
   Причина: временное решение — Babylon GUI (текст/полоски).
@@ -74,23 +73,15 @@
 
 ## Сценарий и сцены
 
-- [ ] **Сцены `continue_game`, `settings`, `quit`, `error_scene` — заглушки.**
-  Причина: сценарий должен их содержать (обязательные сцены), код — реализации.
-  Где: `game/logic/scenes/continue_game_scene.py`, `settings_scene.py`,
-  `quit_scene.py`, `error_scene.py`; `_build_scenes`; `main_scenario.json`.
+- [ ] **Сцены `continue_game`, `settings`, `quit` — заглушки в `_build_scenes`.**
+  Причина: имена есть в `scenes.py`, валидатор пропустит их как `initial`/
+  цель перехода, но в `_build_scenes` для них нет веток — `KeyError` в
+  `GameSceneManager`.
+  Где: `main_web.py` (`_build_scenes`), `game/logic/scenes/`.
 
-- [ ] **`unknown transition` → `SCENE_ERROR`.**
-  Причина: при неизвестном переходе — отладочная сцена «Ошибка сценария»,
-  а не «остаться».
-  Где: `GameSceneManager.update` (уже есть `SCENE_ERROR`), `error_scene`.
-
-- [ ] **Валидация/логирование полей сценария.**
-  Причина: лишние/отсутствующие поля — логировать, не стопая игру.
-  Где: `Scenario._validate` (частично есть), `_build_scenes`.
-
-- [ ] **`assets` — разбор `path` в `BabylonAssetLoader`.**
-  Причина: `_build_assets` — костыль с `root_url`/`file_name`.
-  Где: `main_web.py` (`_build_assets`), `BabylonAssetLoader`.
+- [ ] **`error_scene` в сценарии (опционально).**
+  Причина: `SCENE_ERROR` — `ErrorScene` (код); можно добавить сцену в сценарий.
+  Где: `debug_scenario.json`, `_build_scenes`.
 
 - [ ] **`loading_failed` — сообщение игроку.**
   Причина: переход в `main_menu` есть, но сообщения нет.
@@ -99,10 +90,6 @@
 - [ ] **`items` у `gameplay` — пауза (Esc).**
   Причина: `items` и `transitions` есть в сценарии, но не используются.
   Где: `GameplayScene` (Esc → меню), `InputConfig` (`Intent.PAUSE`).
-
-- [ ] **`results.items` — перевод на `items`.**
-  Причина: `ResultsScene` использует `_hit_button`/`MENU_SELECT`.
-  Где: `ResultsScene`.
 
 - [ ] **`VersionAdapter` — реализация.**
   Причина: пока заглушка, одна версия.
@@ -113,14 +100,16 @@
   `Scenario` или абстрактная загрузка.
   Где: `scenario/scenario.py`.
 
+- [ ] **`Scenario._validate` — `items ≥1`/`transitions ≥1` отменено.**
+  Сделано: сцены загрузки без элементов управления — не ошибка.
+
 ---
 
 ## Геймплей и механики
 
-- [ ] **Параметры геймплея в сценарий.**
-  Причина: `GameConfig`, `LandingGearConfig`, физика — захардкожены.
-  Где: `game/logic/game_config.py`, `game/web/babylon_physics.py`,
-  `main_scenario.json` (структура `config`).
+- [ ] **Параметры геймплея в сценарий/ресурсы.**
+  Сделано: `GameConfig` (`world.json`), `CameraConfig` (`world.json`),
+  `HelicopterConfig`/`LandingGearConfig` (`params.json`), `start_pos` (сценарий).
 
 - [ ] **Груз и лебёдка.**
   Причина: центральная механика концепта.
@@ -133,6 +122,8 @@
 - [ ] **Зоны ветра и шторм.**
   Причина: в концепте — зоны усиления ветра.
   Где: `WorldMap` (`WindZone`), `GameLogic`, `BabylonOutput`.
+  Закладка: `_disturb(heli, duration)` + `control_disturbed`/
+  `control_disturbed_remaining` (временное воздействие, не `FALLING`).
 
 - [ ] **Здание эвакуации и зона выгрузки.**
   Причина: доставка груза засчитывается в здании.
@@ -143,16 +134,27 @@
   Где: `GameLogic`, `GameConfig`.
 
 - [ ] **Победа/поражение: полные условия.**
-  Причина: сейчас только `CRASHED`/`OUT_OF_FUEL`/`STORM_PEAK_REACHED`.
-  Где: `GameLogic`, `GameState`.
+  Причина: сейчас `LOSE` по крушению (`_crash`); победа — позже.
+  Где: `GameLogic`, `Player.round_state`.
 
 - [ ] **Сброс `scientists`/`equipment` в `GameplayScene.enter()`.**
-  Причина: сейчас сбрасывается только вертолёт.
-  Где: `GameplayScene.enter()`.
+  Сделано: `.clear()` в `enter()`.
 
 - [ ] **`camera_controller.reset()`.**
-  Причина: нестабильный «чёрный экран» после «Выход → Играть».
-  Где: `WebCameraController.reset()`, `GameplayScene.enter()`.
+  Сделано: `WebCameraController.reset()`; вызывается в `GameplayScene.enter()`.
+
+- [ ] **Камера: режим `WINCH`.**
+  Причина: камера за крюком лебёдки.
+  Где: `CameraMode.WINCH`, `WebCameraController.update`, физика лебёдки.
+
+- [ ] **`events` в `BabylonPhysics`.**
+  Причина: контакты/груз не генерируются, `PhysicsReport.events` пуст.
+  Где: `BabylonPhysics`, `GameLogic._apply_report`.
+
+- [ ] **`_fail`/`_disturb`/`_crash` — вызовы.**
+  Причина: `_disturb` пока никем не вызывается (ветер не реализован);
+  `control_disturbed` не влияет на физику/управление.
+  Где: `GameLogic`, `BabylonPhysics`, `_make_intent`.
 
 ---
 
@@ -178,11 +180,59 @@
   Причина: `logger` передан, но `AssetManager` пока не логирует `FAILED`/`retry`.
   Где: `loaders/asset_manager.py`.
 
+- [ ] **`GameConfig`/`CameraConfig` — `world.json` секция `camera`.**
+  Сделано: `CameraConfig` отдельно от `GameConfig`, `ConfigDefault`.
+
+- [ ] **`JsonAssetLoader`.**
+  Сделано: `loaders/json_asset_loader.py` (JSON через `aio.get` + `json.loads`).
+
+- [ ] **`error.html`.**
+  Сделано: готовая страница с сообщением (`sessionStorage`/`?msg=`) и
+  кнопкой «Перезагрузить»; переход из `main_web.py` при ошибке сценария.
+
+---
+
+## Мультиплеер (закладки)
+
+- [ ] **Сервер/сеть.**
+  Причина: клиент-серверная игра (MMORPG-подобная) — позже. Сейчас — синглплеер
+  с закладками.
+
+- [ ] **Список вертолётов от сервера.**
+  Причина: `loading_gameplay.helicopters` — закладка на список моделей всех
+  вертолётов.
+  Где: `Scenario`, `_build_loaders`, `LoadingGameplayScene`.
+
+- [ ] **`local_id` от сервера.**
+  Причина: сейчас `"local"`.
+  Где: `GameState.local_id`, `Player`.
+
+- [ ] **`RoundState` на игрока.**
+  Причина: у каждого игрока свой `RoundState`; раунд для игрока не
+  заканчивается сразу по крушению вертолёта, а по окончанию раунда.
+  Где: `Player.round_state`, `GameLogic._crash`, `GameplayScene`.
+
+- [ ] **Камера/ввод по игрокам.**
+  Причина: один клиент = один вертолёт; разведение по `id`/игрокам.
+  Где: `GameplayScene`, `WebCameraController`, `InputState`.
+
+- [ ] **Синхронизация состояния.**
+  Причина: сервер авторитетен, клиент шлёт интенты своего вертолёта.
+  Где: контракты `PhysicsIntent`/`PhysicsReport` (один вертолёт — пакет).
+
 ---
 
 ## Мелочи
 
 - [ ] **`world_map.py`:** дубликат `water_level_at` — убрать.
-- [ ] **`show_error_on_overlay`:** экранировать HTML в сообщении.
-- [ ] **`_hit_test` в `MainMenuScene`:** добавить `px` (сейчас только `py`).
-- [ ] **Убрать отладочные `print`** (если остались) — заменить на `logger.uplog`.
+- [ ] **`show_error_on_overlay`:** убран (заменён `error.html`).
+- [ ] **`_hit_test` в `MainMenuScene`:** добавлен `px` — сделано.
+- [ ] **`ResultsScene` на `items`** — сделано.
+- [ ] **`MenuInputMapper.is_active` → `active`** — сделано.
+- [ ] **`_crash` → `CRASHED` + `OUT_OF_FUEL`/`STORM_PEAK` → `FailureState`** — сделано.
+- [ ] **`callable` → `Callable`** — не сделано.
+- [ ] **`config/` в дереве, комментарий `game/logic/input_config.py`** — не сделано.
+- [ ] **`TRANSITION_CONTINUE_SELECTED` в `results_scene.py`** — не используется
+  (событие из `items`) — можно убрать импорт.
+- [ ] **`_KNOWN_SCENES` и `_build_scenes`: `continue_game`/`settings`/`quit`** —
+  нет веток (см. выше).
