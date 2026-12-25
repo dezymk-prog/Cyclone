@@ -66,6 +66,7 @@
 ---
 
 ## 2. Структура проекта
+```
 project/
 ├── ARCHITECTURE.md
 ├── INTENTIONS.md
@@ -149,7 +150,7 @@ project/
 ├── panda_main.py
 ├── panda_asset_loader.py
 └── panda_logger.py
-
+```
 
 - **`/scenario/`**, **`/loaders/`**, **`/uplog/`** — самодостаточные, вне `game/`.
 - **`game/objects/`** — переносимые объекты (вертолёт, игрок) и их конфиги;
