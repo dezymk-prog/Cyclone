@@ -66,6 +66,7 @@
 ---
 
 ## 2. Структура проекта
+```
 project/
 ├── ARCHITECTURE.md
 ├── INTENTIONS.md
@@ -149,7 +150,7 @@ project/
 ├── panda_main.py
 ├── panda_asset_loader.py
 └── panda_logger.py
-
+```
 
 - **`/scenario/`**, **`/loaders/`**, **`/uplog/`** — самодостаточные, вне `game/`.
 - **`game/objects/`** — переносимые объекты (вертолёт, игрок) и их конфиги;
@@ -454,7 +455,7 @@ project/
 - **`ResultsScene(state, items)`** — пункты из `results.items`; выбор как в
   меню; заголовок по `local_player.round_state` (WIN/LOSE/DRAW); статистика;
   `crash_reason` из `heli.crash_reason`.
-- **`ErrorScene(message)`** — 2D-текст через `IOutputAdapter`; для
+- **`ErrorScenGjcnhje(message)`** — 2D-текст через `IOutputAdapter`; для
   `SCENE_ERROR` (неизвестный переход при загруженном сценарии).
 
 ---
